@@ -138,7 +138,7 @@ land there too. Sign-in codes and password resets come from no-reply and can't b
    then redeploy. A value there wins over the built-in address.
 2. The Portal apps read `NOTIFY_EMAIL` too and use info@hopserves.com unless it is set there.
 
-## Demo accounts (in the live database until launch)
+## Demo accounts (removed from the live database 2026-11-29)
 
 On 2026-10-17 the operator chose to put the demo data in the live database instead of a separate
 Neon branch. Nothing live reads the `portal_` tables yet, so this is safe for now. The demo is one
@@ -291,7 +291,11 @@ Vercel → project → Logs (or Deployments → a deployment → Runtime Logs).
   `VITE_CONCIERGE_URL`, separation check).
 - ✅ First real Concierge Console account created 2026-11-25 (Abhinaya Yasa, work email). Every
   other team account is invited from its Team screen.
-- Clearing the test data and adding the real organizations ("Launch day" above) before real staff
-  sign up.
+- ✅ Test data cleared 2026-11-29 ("Launch day" above; backup branch `before-launch` in Neon,
+  auto-deletes 2026-12-29). Kept the two real console accounts. Added Vassar Brothers Medical
+  Center and MidHudson Regional Hospital (Poughkeepsie, NY) with a starter set of seven units;
+  confirm the real unit names with each hospital and add them with `hop:add-facility`.
+- ✅ Neon database `neon-almond-lantern` moved from AY Projects to Hop Services Team (2026-11-29).
+  It is still on Neon's Free plan: upgrade before real traffic.
 - Retiring `theconcierge-staff` and the `staff-portal` branch (only with the operator's go-ahead;
   it can't be undone).
