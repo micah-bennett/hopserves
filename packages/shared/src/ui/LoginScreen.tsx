@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError, authApi, type CodeChallenge } from "../client";
+import { authApi, type CodeChallenge } from "../client";
 import { CodeStep } from "./CodeStep";
 
 /**
  * Sign-in screen shared by all the Portal apps. A correct password emails a 6-digit code (CodeStep);
  * the session starts once it's entered, then it goes to `next` (default "/").
- * A user of another role gets "This account is for the …" with a link to their app.
+ * Each app has its own accounts: the same email can sign in to the Concierge Portal and HOP Client
+ * with separate passwords, and this screen only ever checks this app's account.
  * `allowRemember` shows "Keep me signed in on this device" (30 days instead of 12 hours); only the
  * HOP Client, Concierge Portal and Rep App pass it, and the server enforces the same list.
  * /login?idle=1 (from IdleGuard) explains that they were signed out for inactivity.
@@ -27,7 +28,7 @@ export function LoginScreen({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ text: string; appUrl?: string | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"login" | "forgot" | "sent">("login");
   const [challenge, setChallenge] = useState<CodeChallenge | null>(null);
   const [remember, setRemember] = useState(false);
@@ -49,8 +50,7 @@ export function LoginScreen({
         setPassword("");
       }
     } catch (err) {
-      const body = err instanceof ApiError ? err.body : {};
-      setError({ text: err instanceof Error ? err.message : "Something went wrong", appUrl: (body.appUrl as string | null) ?? null });
+      setError(err instanceof Error ? err.message : "Something went wrong");
     }
     setBusy(false);
   }
@@ -106,13 +106,7 @@ export function LoginScreen({
             )}
             {error && (
               <p className="auth-error" role="alert">
-                {error.text}
-                {error.appUrl && (
-                  <>
-                    {" "}
-                    <a href={`${error.appUrl.replace(/\/+$/, "")}/login`}>Go there</a>
-                  </>
-                )}
+                {error}
               </p>
             )}
             <button className="btn p w" disabled={busy}>

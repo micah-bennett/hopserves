@@ -64,9 +64,9 @@ writes a new database column; without it, new requests and the Facility View wou
    deploy, add its settings: `DATABASE_URL`, `SESSION_HASH_SECRET` (the same value as the other
    apps), `RESEND_API_KEY`, and `APP_URL` = its own address (for example
    `https://concierge.hopserves.com`). Deploy.
-4. **Tell the other apps where it is**: add `CONCIERGE_URL` = that address to `hop-client`,
-   `hop-console`, `hop-rep` and `hop-facility` (used for the "this account is for the Concierge
-   Portal" message), and `VITE_CONCIERGE_URL` = the same address to the site (`hop_services`).
+4. **Tell the site where it is**: add `VITE_CONCIERGE_URL` = that address to the site
+   (`hop_services`). (`CONCIERGE_URL` on the other apps is no longer needed since each app has its
+   own accounts; leaving it set does no harm.)
    Redeploy each one. Until `VITE_CONCIERGE_URL` is set, the site shows the Concierge Portal as
    "Coming soon"; the no-account instant request form at `/request` works either way.
 5. **Check that customer data stays separate** (read-only, safe on the live database):
@@ -157,6 +157,42 @@ To put a fresh copy back (for example, to reset after a walkthrough), run the re
 ```bash
 ALLOW_DEMO_SEED=1 DEMO_PASSWORD="…10+ characters…" DATABASE_URL="postgres://…" npm run hop:seed-demo
 ```
+
+## Launch day (2026-11): clear all test data and add the real organizations
+
+Separate accounts per app: from 2026-11 the same email can have its own Concierge Portal account,
+HOP Client account and team account, each with its own password. The database update for this is
+in `db/schema.sql`; apply it with `npm run db:migrate` as usual.
+
+**1. Make a backup first.** In the Neon console, open the project, go to **Branches → Create
+branch** and name it `before-launch`. If anything goes wrong, that branch still has everything.
+
+**2. Look before deleting.** This only reads and prints what would go:
+
+```bash
+DATABASE_URL="postgres://…" npm run hop:reset-for-launch
+```
+
+It keeps the real Concierge Console accounts and deletes every other account (the demo ones,
+including `console@demo.hop`, and every test sign-up), every request, job, message, rating,
+check-in and facility. Website contact-form messages are kept unless you add `INCLUDE_INQUIRIES=1`.
+Add `KEEP_FACILITIES=1` to keep the organizations and their units.
+
+**3. Delete it** (one transaction, all or nothing):
+
+```bash
+CONFIRM_RESET_FOR_LAUNCH=1 DATABASE_URL="postgres://…" npm run hop:reset-for-launch
+```
+
+**4. Add each real organization.** HOP Client sign-up needs at least one to pick from, and no screen
+adds them yet. Units are separated by semicolons; running it again adds missing units only:
+
+```bash
+FACILITY_NAME="Example Hospital" FACILITY_CITY="Poughkeepsie, NY" \
+UNITS="Emergency Department; ICU" DATABASE_URL="postgres://…" npm run hop:add-facility
+```
+
+**5. Check:** `DATABASE_URL="postgres://…" npm run hop:check-separation`.
 
 ## Moving to the Hop Services Team and hopserves.com subdomains (2026-11)
 
@@ -255,6 +291,7 @@ Vercel → project → Logs (or Deployments → a deployment → Runtime Logs).
   `VITE_CONCIERGE_URL`, separation check).
 - ✅ First real Concierge Console account created 2026-11-25 (Abhinaya Yasa, work email). Every
   other team account is invited from its Team screen.
-- Removing the demo data (above) before real staff sign up.
+- Clearing the test data and adding the real organizations ("Launch day" above) before real staff
+  sign up.
 - Retiring `theconcierge-staff` and the `staff-portal` branch (only with the operator's go-ahead;
   it can't be undone).

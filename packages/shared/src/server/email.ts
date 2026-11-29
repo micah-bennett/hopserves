@@ -53,9 +53,10 @@ export async function sendInviteEmail(to: string, firstName: string, appName: st
   await send(to, `You're invited to the ${hopName(appName)}`, layout(`Welcome to HOP`, body, { label: "Set your password", href: link }), `Link: ${link}`);
 }
 
-export async function sendPasswordResetEmail(to: string, link: string): Promise<void> {
-  const body = `Someone asked to reset the password for this HOP account. If that was you, choose a new password below. The link expires in 30 minutes. If it wasn't you, you can ignore this email.${NOT_MONITORED}`;
-  await send(to, "Reset your HOP password", layout("Reset your password", body, { label: "Choose a new password", href: link }), `Link: ${link}`, { noReply: true });
+export async function sendPasswordResetEmail(to: string, link: string, appName: string): Promise<void> {
+  const name = hopName(appName);
+  const body = `Someone asked to reset the password for your ${esc(name)} account. If that was you, choose a new password below. Only this account changes: if you use the same email for another HOP app, that password stays the same. The link expires in 30 minutes. If it wasn't you, you can ignore this email.${NOT_MONITORED}`;
+  await send(to, `Reset your ${name} password`, layout("Reset your password", body, { label: "Choose a new password", href: link }), `Link: ${link}`, { noReply: true });
 }
 
 /** The 6-digit sign-in code. No link on purpose: the code only works in the browser that asked for it. */

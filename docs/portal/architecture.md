@@ -67,17 +67,16 @@ bundle.
 
 ## Accounts and auth
 
-- **Roles**: `staff`, `rep`, `console`, `facility_admin`, `customer`. One role per user, and one
-  app per role. A rep who signs in on the Console gets "This account is for the Rep App" with a link to
-  it, not a session.
-- **One email, one account** (unique index `portal_users_email_key`). The same person can't
-  have a HOP Client account and a Concierge Portal account under one email; they use a second
-  address. Sign-up on either self sign-up app checks this first: if the email belongs to the
-  *other* self sign-up app it says "This email is already used for the HOP Client / Concierge
-  Portal. Sign in there, or use a different email here." with a link; if it belongs to a team
-  account (rep, console, facility admin) the reply is generic, so sign-up can't be used to find
-  HOP's team. (Option kept open: one account per role per email, which needs the unique index
-  swapped. [CONFIRM] with leadership whether staff should also be personal customers.)
+- **Roles**: `staff`, `rep`, `console`, `facility_admin`, `customer`. Each account has one role,
+  and each app signs in only its own role: sign-in looks up `email + this app's role`, so an
+  account from another app is simply "That email and password don't match."
+- **One account per email per app** (unique index `portal_users_email_role_key` on
+  `(lower(email), role)`, since 2026-11; it replaced the old email-only `portal_users_email_key`).
+  The same email can have a Concierge Portal account (regular guests) and a HOP Client account
+  (professionals), plus a team account, each with its own password, sign-in codes and password
+  resets. Sign-up only checks this app's role ("An account with this email already exists. Try
+  signing in."), so it never says which other apps an email is used in. A password reset changes
+  only the account of the app it was asked from, and the email names that app.
 - **How accounts are created**:
   - `staff`: self sign-up on HOP Client (`/signup`) with name, email, password, job title,
     facility and unit.
@@ -137,7 +136,7 @@ bundle.
 ```
 portal_facilities      id uuid, name, city, created_at
 portal_units           id uuid, facility_id → facilities, name, created_at
-portal_users           id uuid, email (unique, lower-cased), password_hash (null while invited),
+portal_users           id uuid, email (lower-cased; unique per role), password_hash (null while invited),
                        role, first_name, last_name, phone, status ('invited'|'active'|'disabled'),
                        facility_id (staff + facility_admin), failed_login_attempts, locked_until,
                        created_at, last_login_at

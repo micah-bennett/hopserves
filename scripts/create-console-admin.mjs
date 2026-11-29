@@ -49,9 +49,9 @@ if (password.length < 10) {
 }
 
 const sql = neon(url)
-const exists = await sql`SELECT 1 FROM portal_users WHERE lower(email) = ${email}`
+const exists = await sql`SELECT 1 FROM portal_users WHERE lower(email) = ${email} AND role = 'console'`
 if (exists.length) {
-  console.error(`An account for ${email} already exists. Nothing changed.`)
+  console.error(`A console account for ${email} already exists. Nothing changed.`)
   process.exit(1)
 }
 

@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { parseCookie, stringifySetCookie } from "cookie";
 import bcrypt from "bcryptjs";
-import { APP_FOR_ROLE, appUrlFor, siteOrigin } from "../brand";
+import { APP_FOR_ROLE, siteOrigin } from "../brand";
 import type { Facility, PortalUser, Role, Unit } from "../types";
 import { customerSignupSchema, forgotSchema, loginSchema, resendCodeSchema, setPasswordSchema, signupSchema, verifyCodeSchema } from "../validate";
 import { json, readJson, sql, zodMessage } from "./db";
@@ -271,22 +271,17 @@ export function createAuthRoutes(opts: AuthOptions) {
   const { role } = opts;
 
   /**
-   * One email, one account, one role (portal_users_email_key). If sign-up hits an email that's
-   * already used, say where it lives so the person isn't sent to a sign-in that will refuse them.
-   * Only the self sign-up apps (HOP Client, Concierge Portal) are named; a team account (rep,
-   * console, facility admin) gets a generic line so sign-up can't be used to find HOP's team.
+   * One account per email per app (portal_users_email_role_key on lower(email), role). The same email
+   * can have a Concierge Portal account and a HOP Client account, each with its own password, so only
+   * this app's role counts as taken.
    */
+  const EMAIL_TAKEN = () => json({ error: "An account with this email already exists. Try signing in." }, 409);
   async function emailTaken(email: string): Promise<Response | null> {
-    const rows = (await sql()`SELECT role FROM portal_users WHERE lower(email) = ${email}`) as { role: Role }[];
-    const other = rows[0]?.role;
-    if (!other) return null;
-    if (other === role) return json({ error: "An account with this email already exists. Try signing in." }, 409);
-    if (other === "staff" || other === "customer") {
-      const app = APP_FOR_ROLE[other];
-      return json({ error: `This email is already used for the ${app.name}. Sign in there, or use a different email here.`, appForRole: app.name, appUrl: appUrlFor(other) }, 409);
-    }
-    return json({ error: "This email is already used for another HOP account. Use a different email here." }, 409);
+    const rows = (await sql()`SELECT 1 FROM portal_users WHERE lower(email) = ${email} AND role = ${role}`) as unknown[];
+    return rows.length ? EMAIL_TAKEN() : null;
   }
+  /** Two sign-ups racing past emailTaken: the unique index wins, and the loser gets the same 409. */
+  const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === "23505";
 
   const withCookie = (body: unknown, status: number, cookie: string) => json(body, status, { "Set-Cookie": cookie });
 
@@ -305,7 +300,7 @@ export function createAuthRoutes(opts: AuthOptions) {
     const remember = parsed.data.remember === true && CAN_REMEMBER[role];
     const rows = (await sql()`
       SELECT id, email, role, first_name, last_name, phone, status, facility_id, password_hash, failed_login_attempts, locked_until
-      FROM portal_users WHERE lower(email) = ${email}
+      FROM portal_users WHERE lower(email) = ${email} AND role = ${role}
     `) as (UserRow & { password_hash: string | null; failed_login_attempts: number; locked_until: string | null })[];
     const row = rows[0];
     if (!row || !row.password_hash) return json({ error: BAD_LOGIN }, 401);
@@ -319,10 +314,6 @@ export function createAuthRoutes(opts: AuthOptions) {
       return json({ error: BAD_LOGIN }, 401);
     }
     if (row.status !== "active") return json({ error: "This account is turned off. Contact HOP." }, 403);
-    if (row.role !== role) {
-      const app = APP_FOR_ROLE[row.role as Role];
-      return json({ error: `This account is for the ${app.name}.`, appForRole: app.name, appUrl: appUrlFor(row.role as Role) }, 403);
-    }
     return await needCode(row.id, row.email, 200, remember);
   }
 
@@ -402,11 +393,17 @@ export function createAuthRoutes(opts: AuthOptions) {
     const taken = await emailTaken(input.email);
     if (taken) return taken;
     const hash = await hashPassword(input.password);
-    const rows = (await sql()`
-      INSERT INTO portal_users (email, password_hash, role, first_name, last_name, phone, status, facility_id)
-      VALUES (${input.email}, ${hash}, ${role}, ${input.firstName}, ${input.lastName}, ${input.phone}, 'active', ${input.facilityId})
-      RETURNING id, email, role, first_name, last_name, phone, status, facility_id
-    `) as UserRow[];
+    let rows: UserRow[];
+    try {
+      rows = (await sql()`
+        INSERT INTO portal_users (email, password_hash, role, first_name, last_name, phone, status, facility_id)
+        VALUES (${input.email}, ${hash}, ${role}, ${input.firstName}, ${input.lastName}, ${input.phone}, 'active', ${input.facilityId})
+        RETURNING id, email, role, first_name, last_name, phone, status, facility_id
+      `) as UserRow[];
+    } catch (e) {
+      if (isUniqueViolation(e)) return EMAIL_TAKEN();
+      throw e;
+    }
     const user = toUser(rows[0]);
     try {
       await opts.onSignup?.(user.id, input);
@@ -426,11 +423,17 @@ export function createAuthRoutes(opts: AuthOptions) {
     if (taken) return taken;
     const hash = await hashPassword(input.password);
     // No facility: a customer belongs to no organization, so no Facility View can ever see them.
-    const rows = (await sql()`
-      INSERT INTO portal_users (email, password_hash, role, first_name, last_name, phone, status, facility_id)
-      VALUES (${input.email}, ${hash}, ${role}, ${input.firstName}, ${input.lastName}, ${input.phone}, 'active', NULL)
-      RETURNING id, email, role, first_name, last_name, phone, status, facility_id
-    `) as UserRow[];
+    let rows: UserRow[];
+    try {
+      rows = (await sql()`
+        INSERT INTO portal_users (email, password_hash, role, first_name, last_name, phone, status, facility_id)
+        VALUES (${input.email}, ${hash}, ${role}, ${input.firstName}, ${input.lastName}, ${input.phone}, 'active', NULL)
+        RETURNING id, email, role, first_name, last_name, phone, status, facility_id
+      `) as UserRow[];
+    } catch (e) {
+      if (isUniqueViolation(e)) return EMAIL_TAKEN();
+      throw e;
+    }
     const user = toUser(rows[0]);
     try {
       await opts.onCustomerSignup?.(user.id, input);
@@ -469,7 +472,11 @@ export function createAuthRoutes(opts: AuthOptions) {
       if (rows[0]) {
         const token = await createPasswordToken(rows[0].id, "reset");
         const base = appUrl() || new URL(request.url).origin;
-        await sendPasswordResetEmail(parsed.data.email, `${base}/set-password?token=${token}`).catch((e) => console.error("[auth] reset email failed", e));
+        const appName = APP_FOR_ROLE[role].name;
+        // Still answers ok (no account lookup by error), but the log says which app failed and why.
+        await sendPasswordResetEmail(parsed.data.email, `${base}/set-password?token=${token}`, appName).catch((e) =>
+          console.error(`[auth] reset email failed for the ${appName} (APP_URL=${process.env.APP_URL ?? "unset"})`, e)
+        );
       }
     }
     // Same answer either way, so this can't be used to find out who has an account.

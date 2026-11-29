@@ -15,6 +15,8 @@
     "hop:create-console-admin": "node scripts/create-console-admin.mjs",
     "hop:seed-demo": "node scripts/seed-demo.mjs",
     "hop:remove-demo": "node scripts/remove-demo.mjs",
+    "hop:reset-for-launch": "node scripts/reset-for-launch.mjs",
+    "hop:add-facility": "node scripts/add-facility.mjs",
     "hop:check-separation": "node scripts/check-separation.mjs"
   },
   "dependencies": {

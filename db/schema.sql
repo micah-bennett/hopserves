@@ -1,5 +1,6 @@
 -- HOP database schema (one Neon Postgres database shared by every deployment).
--- Idempotent: CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS only, never DROP.
+-- Idempotent: CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS only, never DROP a table or column.
+-- (One index swap, portal_users_email_key, is dropped and replaced; see portal_users.)
 -- Apply from the repo root with: npm run db:migrate
 --
 -- 2026-10 rebuild: the old HOP member app / ConciergeHub tables (hop_users, hop_sessions,
@@ -60,7 +61,12 @@ CREATE TABLE IF NOT EXISTS portal_users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   last_login_at TIMESTAMPTZ
 );
-CREATE UNIQUE INDEX IF NOT EXISTS portal_users_email_key ON portal_users (lower(email));
+-- One account per email per app (2026-11): the same email can hold a Concierge Portal account, a HOP
+-- Client account, a Rep account and so on, each with its own password. The old index made email unique
+-- across every role; dropping it is the one deliberate DROP in this file. It removes no data and is
+-- safe to re-run.
+DROP INDEX IF EXISTS portal_users_email_key;
+CREATE UNIQUE INDEX IF NOT EXISTS portal_users_email_role_key ON portal_users (lower(email), role);
 CREATE INDEX IF NOT EXISTS portal_users_role_idx ON portal_users (role);
 
 CREATE TABLE IF NOT EXISTS portal_sessions (
