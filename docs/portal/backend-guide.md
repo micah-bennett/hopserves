@@ -294,7 +294,8 @@ Vercel → project → Logs (or Deployments → a deployment → Runtime Logs).
 ## Still to do
 - v2.1 steps 2-5 above (database update, Concierge Portal project, `CONCIERGE_URL` /
   `VITE_CONCIERGE_URL`, separation check).
-- ✅ First real Concierge Console account created 2026-11-25 (Abhinaya Yasa, work email). Every
+- ✅ First real Concierge Console account created 2026-11-25 (Abhinaya Yasa; its sign-in email
+  moved to their personal Gmail on 2026-11-29). Micah's console invite was re-sent 2026-11-29. Every
   other team account is invited from its Team screen.
 - ✅ Test data cleared 2026-11-29 ("Launch day" above; backup branch `before-launch` in Neon,
   auto-deletes 2026-12-29). Kept the two real console accounts. Added Vassar Brothers Medical
