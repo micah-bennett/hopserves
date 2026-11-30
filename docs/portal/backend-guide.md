@@ -133,6 +133,11 @@ Every HOP notification goes to **info@hopserves.com**: the public site's contact
 requests, and (new) an email for every request made in HOP Client, the Concierge Portal, the Rep
 App's safety button, Facility View unit support and reward redemptions. Replies to HOP's emails
 land there too. Sign-in codes and password resets come from no-reply and can't be answered.
+
+Every customer request email's subject starts with **HOP REQUESTS** (for example
+`HOP REQUESTS · New Concierge Portal request · Jane Doe`, or `HOP REQUESTS · Urgent · …`), so a
+Gmail filter on `subject:"HOP REQUESTS"` catches all of them. Contact-form messages keep their own
+subject (`New HOP Inquiry — …`).
 1. In Vercel → `hop_services` (the public site) → Settings → Environment Variables: if
    `NOTIFY_EMAIL` is there with another address, change it to `info@hopserves.com` or delete it,
    then redeploy. A value there wins over the built-in address.

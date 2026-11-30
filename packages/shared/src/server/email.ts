@@ -92,6 +92,7 @@ export async function sendNewRequestEmail(r: StaffRequest): Promise<void> {
     `<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">${table}</table>`,
     consoleUrl ? { label: "Open the Concierge Console", href: consoleUrl } : undefined
   );
-  const subject = `${r.urgent || r.source === "safety" ? "Urgent · " : ""}New ${source} request · ${r.member}`;
+  // Every customer request starts "HOP REQUESTS" so the team inbox can sort and filter on it (same as the site's instant requests).
+  const subject = `HOP REQUESTS · ${r.urgent || r.source === "safety" ? "Urgent · " : ""}New ${source} request · ${r.member}`;
   await send(notifyTo(), subject, html, `Request ${r.id}`, { replyTo: r.details?.contact?.email || undefined });
 }

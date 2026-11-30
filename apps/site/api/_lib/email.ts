@@ -35,7 +35,7 @@ export async function sendInstantRequestEmail(data: InstantRequest, requestId: s
     from: FROM,
     to: notifyTo,
     replyTo: data.email,
-    subject: `New instant request — ${data.requestType}`,
+    subject: `HOP REQUESTS · New instant request · ${data.requestType}`,
     html: instantRequestOwnerNotificationTemplate(data, requestId),
   })
   if (error) throw new Error(`Instant request notification failed: ${error.message}`)
