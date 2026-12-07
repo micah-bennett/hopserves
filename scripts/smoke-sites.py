@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only smoke test of every live HOP site and waymarkmobility.com.
+"""Read-only smoke test of every live HOP site: www.hopserves.com and the five portals.
 
     npm run hop:smoke        (or: python3 -I scripts/smoke-sites.py)
 
@@ -123,29 +123,6 @@ for host, signup in PORTALS.items():
         except Exception:
             n = 0
         check("hop-client sign-up hospital list", s == 200 and n > 0, f"{s} {n}")
-
-# --- waymarkmobility.com -----------------------------------------------------------------------
-print("waymarkmobility.com")
-M = "https://waymarkmobility.com"
-pages = ["/", "/local-rides", "/airport-transfers", "/senior-transportation", "/corporate-transportation", "/medical-transportation", "/terms"]
-for p in pages:
-    s, _, b = get(M + p)
-    check(f"waymark page {p}", s == 200, s)
-    check(f"waymark phone on {p}", b"8459126275" in b, "missing")
-n, bad = page_assets(M, pages)
-check(f"waymark {n} assets", not bad, "; ".join(bad[:8]))
-check("waymark robots.txt", get(M + "/robots.txt")[0] == 200)
-sitemap(M)
-redirect("https://www.waymarkmobility.com/", "waymarkmobility.com")
-redirect("https://waymark-mobility.vercel.app/", "waymarkmobility.com")
-check("waymark booking API (GET = 405)", get(M + "/api/book")[0] == 405)
-_, _, html = get(M + "/")
-m = re.search(rb'ld\+json">(.*?)</script>', html, re.S)
-try:
-    check("waymark structured data phone", json.loads(m.group(1)).get("telephone") == "+1-845-912-6275")
-except Exception as e:
-    check("waymark structured data", False, e)
-check("waymark: no 'Hudson Valley Concierge'", b"Hudson Valley Concierge" not in html, "found")
 
 print(f"\n{passes} passed, {len(fails)} failed")
 for f in fails:
