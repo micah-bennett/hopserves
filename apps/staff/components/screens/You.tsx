@@ -8,6 +8,7 @@ import { DAY_SHORT, fmtTime, overnight } from "@/lib/shift";
 import type { ShiftPattern } from "@/lib/types";
 import { ConnectSheet } from "../sheets";
 import { useConnections, useStaff } from "../store";
+import { SwitchAppButton } from "@hop/shared/ui/InApp";
 
 /** You: the real profile, points, your shifts (editable), connected apps (consent only) and privacy switches. */
 export function You() {
@@ -103,6 +104,7 @@ export function You() {
         </div>
       </div>
       <button className="btn o w" onClick={() => go("home")}>Back to Today</button>
+      <SwitchAppButton className="btn o w" style={{ display: "block", marginTop: 8, padding: "13px 16px", fontSize: 15 }} />
       <SignOutButton className="btn o w" style={{ marginTop: 8, padding: "13px 16px", fontSize: 15 }} />
     </>
   );

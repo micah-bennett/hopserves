@@ -35,6 +35,10 @@ things:
    | Facility View | `apps/facility` | `facility_admin` | For hospitals and partner organizations: unit heat map and Burnout Radar. Unit totals only, no names, HOP Client staff only |
    | Concierge Portal | `apps/concierge` | `customer` | Individual concierge customers: self sign-up, place requests, see and cancel their own, message HOP. Never part of any organization's reporting |
 
+   On phones the portals can also be reached through **HOP Portal**, one iOS/Android app
+   (`apps/mobile`, not a Vercel project) that asks which portal to open. See
+   `docs/portal/mobile-app.md`.
+
    The flow: HOP Client, Concierge Portal or instant request → Console queue → Console dispatches a job to one rep → the rep
    works it in the Rep App → the Console sees updates live. Details are in
    `docs/portal/architecture.md`.

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError, j } from "@hop/shared/client";
 import { SignOutButton } from "@hop/shared/ui/AppHeader";
 import type { ConsoleThread } from "@/lib/types";
+import { SwitchAppButton } from "@hop/shared/ui/InApp";
 
 /*
  * The Console's top bar: the shared AppHeader's markup, plus a live unread badge on the Messages tab
@@ -78,6 +79,7 @@ export default function ConsoleHeader({ name, user }: { name: string; user: stri
       </nav>
       <div className="row" style={{ gap: 10, marginLeft: "auto" }}>
         <span className="who-name">{user}</span>
+        <SwitchAppButton />
         <SignOutButton />
       </div>
     </header>

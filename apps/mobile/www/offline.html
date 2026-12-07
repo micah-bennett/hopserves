@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>HOP Portal</title>
+    <link rel="stylesheet" href="app.css" />
+    <script src="portals.js"></script>
+  </head>
+  <body>
+    <!-- Shown by the app (server.errorPath) when a portal can't load, usually because there's no connection. -->
+    <main class="wrap">
+      <header class="top">
+        <img class="mark" src="img/hop-mark.png" alt="" width="96" height="61" />
+        <h1>We can't reach HOP right now</h1>
+        <p class="sub">Check that you're connected to Wi-Fi or mobile data, then try again.</p>
+      </header>
+      <button type="button" class="retry" id="retry">Try again</button>
+      <button type="button" class="retry secondary" id="switch">Choose a different portal</button>
+    </main>
+    <script>
+      document.getElementById("retry").addEventListener("click", function () {
+        var p = HOP_PORTAL.remembered();
+        location.href = p ? p.url + p.start : "index.html";
+      });
+      document.getElementById("switch").addEventListener("click", function () {
+        location.href = "index.html?switch=1";
+      });
+    </script>
+  </body>
+</html>

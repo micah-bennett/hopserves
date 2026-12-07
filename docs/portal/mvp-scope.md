@@ -108,15 +108,28 @@ For hospitals and partner organizations. Counts HOP Client staff of that organiz
 | Send support → Console queue, mark resolved | Real |
 | `portal_unit_signals` | No longer read (kept in the schema) |
 
+### HOP Portal phone app (`apps/mobile`, new 2026-12)
+
+| Feature | Status |
+|---|---|
+| One iOS/Android app with a "which portal?" chooser (HOP Client, Concierge Portal, Rep App; Console and Facility View as team links), remembered choice, Switch app button in every portal | Built, not yet run on a device or simulator (no Xcode/Android SDK on the build Mac) |
+| Portals load inside the app; other links open in the phone's browser; offline screen; camera for Rep proof photos; app icon and splash | Built |
+| Push notifications | Not built. Needs Apple and Firebase accounts; `TODO(IT)` stub in `push.ts`. Wanted before the first App Store submission |
+| App Store / Google Play listings | Not started (needs the company developer accounts) |
+
+Details and the release steps: `docs/portal/mobile-app.md`.
+
 ## Explicitly deferred (IT handoff; stubs + `TODO(IT)` only)
 
 Twilio masked calls and texts. Seam smart locks. Push alerts. An AI assistant. Realtime (polling for now). Maps and live location. Apple Health, Health Connect, Fitbit, Garmin,
 Oura, WHOOP. Google/Outlook/Apple calendars. Unit scheduling systems. Alexa, Siri and Google
 Actions. Apple Watch, Live Activities. The "Saved with HOP" share target. Server-verified reward
-earn events. Native mobile apps.
+earn events.
 
 ## Removed in the 2026-10 rebuild (don't re-propose without being asked)
 
 The old `/hop/app` member app and `/hop/admin`, the `staff-portal` ConciergeHub, the social feed,
 wellness check-ins, family care, Google Calendar OAuth, the marketing chatbot, the
 concierge/relief request forms, the Capacitor iOS wrapper. Their tables remain in Neon, unused.
+(The 2026-12 HOP Portal app in `apps/mobile` is a new, separate app that leadership asked for; it
+wraps the new portals, not the old system.)

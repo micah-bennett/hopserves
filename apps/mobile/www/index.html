@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>HOP Portal</title>
+    <link rel="stylesheet" href="app.css" />
+    <script src="portals.js"></script>
+    <script>
+      // Straight back into the last portal, before anything paints, unless they asked to switch.
+      (function () {
+        var q = new URLSearchParams(location.search);
+        if (q.has("switch")) {
+          HOP_PORTAL.forget();
+          return;
+        }
+        var p = HOP_PORTAL.remembered();
+        if (p && navigator.onLine !== false) {
+          document.documentElement.className = "leaving";
+          location.replace(p.url + p.start);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="top">
+        <img class="mark" src="img/hop-mark.png" alt="" width="96" height="61" />
+        <h1>Welcome to HOP</h1>
+        <p class="sub">Choose where you'd like to go. We'll remember it, and you can switch anytime.</p>
+      </header>
+
+      <p id="offline" class="notice" hidden>You're offline. Connect to the internet, then choose a portal.</p>
+
+      <nav class="choices" id="main" aria-label="Portals"></nav>
+
+      <section class="team" aria-labelledby="team-h">
+        <h2 id="team-h">HOP team</h2>
+        <nav class="team-links" id="team" aria-label="Team apps"></nav>
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -10,6 +10,7 @@ import { ICONS, Phone, usePhone } from "@hop/shared/ui/Phone";
 import { SignaturePad } from "@hop/shared/ui/SignaturePad";
 import { StatusSteps, statusPill } from "@hop/shared/ui/StatusSteps";
 import { downscalePhoto } from "@/lib/image";
+import { SwitchAppButton } from "@hop/shared/ui/InApp";
 
 /*
  * Concierge Rep App, ported from prototype/starter/components/rep/RepApp.tsx.
@@ -741,7 +742,8 @@ function MeTab({ me, stats, setStats }: { me: Me; stats: Stats | null; setStats:
       </div>
       <button className="btn c w" style={{ marginTop: 4 }} onClick={() => openSheet(<SafetySheet supportPhone={stats?.supportPhone ?? null} />)}>Safety help</button>
       <p className="mock">Alerts HOP HQ right away with an urgent message and a Console alert. [CONFIRM safety process]</p>
-      <SignOutButton className="btn o w" style={{ marginTop: 12, padding: "12px 16px", fontSize: 14 }} />
+      <SwitchAppButton className="btn o w" style={{ display: "block", marginTop: 12, padding: "12px 16px", fontSize: 14 }} />
+      <SignOutButton className="btn o w" style={{ marginTop: 8, padding: "12px 16px", fontSize: 14 }} />
     </>
   );
 }

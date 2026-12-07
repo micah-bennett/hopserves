@@ -352,9 +352,9 @@ a.btn{text-decoration:none}
    column on wider screens. Add class="phone-app" to <body> in those apps. */
 body.phone-app{background:var(--cream)}
 body.phone-app .phone{width:100%;max-width:480px;height:100dvh;min-height:0;margin:0 auto;border-radius:0;box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(1,47,108,.08)}
-body.phone-app .screen{padding-top:calc(14px + env(safe-area-inset-top))}
-body.phone-app .tabs{padding-bottom:calc(10px + env(safe-area-inset-bottom));height:auto;min-height:74px}
-body.phone-app .toast{top:calc(12px + env(safe-area-inset-top))}
+body.phone-app .screen{padding-top:calc(14px + max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))}
+body.phone-app .tabs{padding-bottom:calc(10px + max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)));height:auto;min-height:74px}
+body.phone-app .toast{top:calc(12px + max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))}
 @media (max-width:480px){body.phone-app .phone{box-shadow:none;height:100dvh}}
 /* Desktop apps (Console, Facility) */
 body.desk-app{background:#eef2f7}
@@ -378,3 +378,10 @@ body.desk-app{background:#eef2f7}
 .auth .dform{margin-top:0}
 .btn[disabled]{opacity:.6;cursor:default}
 .empty{color:var(--muted);font-size:14px;text-align:center;padding:24px 8px}
+
+/* HOP Portal phone app (apps/mobile). Android draws the app under the status and navigation bars and
+   gives the real sizes as --safe-area-inset-* (Capacitor SystemBars); iOS gives env(). The phone
+   portals above already pad for both. These cover the rest: sign-in pages and the desktop-style
+   Console and Facility View when opened in the app. html.in-hop-app is set by <InAppMarker />. */
+html.in-hop-app body:not(.phone-app){padding-top:max(env(safe-area-inset-top),var(--safe-area-inset-top,0px));padding-bottom:max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px))}
+html.in-hop-app body.phone-app .auth{padding-top:calc(24px + max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)));padding-bottom:calc(24px + max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)))}

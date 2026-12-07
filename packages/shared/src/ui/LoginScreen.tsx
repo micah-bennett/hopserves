@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { authApi, type CodeChallenge } from "../client";
 import { CodeStep } from "./CodeStep";
+import { SwitchAppButton } from "./InApp";
 
 /**
  * Sign-in screen shared by all the Portal apps. A correct password emails a 6-digit code (CodeStep);
@@ -127,6 +128,8 @@ export function LoginScreen({
           )}
           {signupHref && mode === "login" && <a href={signupHref}>Create an account</a>}
         </div>
+        {/* Only inside the HOP Portal phone app: back to its "which portal?" screen. */}
+        <SwitchAppButton className="btn o w" style={{ display: "block", marginTop: 14, padding: "11px 16px", fontSize: 14 }} />
       </form>
     </main>
   );

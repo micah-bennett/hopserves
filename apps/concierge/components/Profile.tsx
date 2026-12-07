@@ -6,6 +6,7 @@ import { usePhone } from "@hop/shared/ui/Phone";
 import type { CustomerProfile } from "@/lib/types";
 import { useConcierge } from "./ConciergeApp";
 import { AddressFields, Field, HearAboutUsSelect, hasAddress } from "./fields";
+import { SwitchAppButton } from "@hop/shared/ui/InApp";
 
 /** Profile tab: name, phone, saved address (GET/PUT /api/me) and sign out. */
 export function Profile() {
@@ -97,7 +98,8 @@ export function Profile() {
           {busy ? "Saving…" : "Save changes"}
         </button>
       </form>
-      <div style={{ marginTop: 18, textAlign: "center" }}>
+      <div className="row" style={{ marginTop: 18, gap: 10, justifyContent: "center" }}>
+        <SwitchAppButton />
         <SignOutButton />
       </div>
       <p className="mock">To change your email or close your account, message us in Messages.</p>

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@hop/shared/styles/portal.css";
+import { InAppMarker } from "@hop/shared/ui/InApp";
 
 export const metadata: Metadata = {
   title: "Facility View · HOP",
@@ -21,7 +22,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="desk-app">{children}</body>
+      <body className="desk-app">
+        <InAppMarker />
+        {children}
+      </body>
     </html>
   );
 }

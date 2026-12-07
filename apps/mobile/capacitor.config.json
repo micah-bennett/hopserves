@@ -1,0 +1,19 @@
+{
+  "appId": "com.hopserves.portal",
+  "appName": "HOP Portal",
+  "webDir": "www",
+  "appendUserAgent": "HOPPortalApp/1.0",
+  "backgroundColor": "#ffffff",
+  "server": {
+    "allowNavigation": [
+      "*.hopserves.com"
+    ],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

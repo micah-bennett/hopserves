@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { authApi } from "../client";
+import { SwitchAppButton } from "./InApp";
 
 /**
  * Top bar for the desktop apps (Console, Facility). Logo + app name, optional nav links,
@@ -29,6 +30,7 @@ export function AppHeader({ name, nav = [], user, right }: { name: string; nav?:
       <div className="row" style={{ gap: 10, marginLeft: "auto" }}>
         {right}
         {user && <span className="who-name">{user}</span>}
+        <SwitchAppButton />
         <SignOutButton />
       </div>
     </header>

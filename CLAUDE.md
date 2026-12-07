@@ -34,7 +34,9 @@ deliberately duplicates as little as possible, because duplicated facts go stale
   `apps/` is its own Vercel project with its own Root Directory: `apps/site` (public landing),
   `apps/staff`, `apps/console`, `apps/rep`, `apps/facility`, `apps/concierge`. They share code through
   `packages/shared` and share data through the one database. There is no more `staff-portal`
-  branch. Don't recreate per-app branches.
+  branch. Don't recreate per-app branches. The one exception in `apps/` is `apps/mobile`: the
+  **HOP Portal** iOS/Android app (Capacitor), which is not a Vercel project. Read
+  `docs/portal/mobile-app.md` before touching it or `packages/shared/src/ui/InApp.tsx`.
 - **One role per app, enforced server-side.** Roles: `staff`, `rep`, `console`,
   `facility_admin`, `customer` (Concierge Portal). Every API route checks the signed-in user's role from the session cookie.
   Never trust a rep id, member name or facility id sent by the client.

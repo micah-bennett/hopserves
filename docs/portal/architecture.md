@@ -15,6 +15,8 @@ apps/
   rep/         Next.js: Concierge Rep App         role: rep
   facility/    Next.js: Facility View             role: facility_admin
   concierge/   Next.js: Concierge Portal          role: customer   (v2.1: individual customers)
+  mobile/      Capacitor: HOP Portal iOS/Android app. A "which portal?" screen that loads the
+               portals above inside the app. Not a Vercel project. See docs/portal/mobile-app.md
 packages/
   shared/      @hop/shared: everything two or more apps need
 db/schema.sql  one idempotent schema for the shared Neon database

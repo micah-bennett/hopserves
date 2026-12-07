@@ -199,6 +199,21 @@ UNITS="Emergency Department; ICU" DATABASE_URL="postgres://…" npm run hop:add-
 
 **5. Check:** `DATABASE_URL="postgres://…" npm run hop:check-separation`.
 
+## The HOP Portal phone app (2026-12): what a person has to do
+
+The app itself is built (`apps/mobile`; how it works: `docs/portal/mobile-app.md`). Getting it
+into the App Store and Google Play needs these, in this order. Only a person can do them.
+
+1. **D-U-N-S number** for the company (free, at dnb.com, or through Apple's lookup tool). Apple
+   and Google need it to register an organization. It can take 1–2 weeks, so start first.
+2. **Apple Developer Program**, enrolled as an organization: $99/year, at developer.apple.com.
+3. **Google Play Console**, organization account: $25 once, at play.google.com/console.
+4. **A Mac with Xcode** (free, Mac App Store, large download) and **Android Studio** (free).
+5. A **demo login for each portal on the chooser** for Apple's and Google's reviewers. Create
+   these as normal accounts; don't use anyone's real account.
+6. Before submitting, push notifications should be built (needs steps 2 and 3, plus a free
+   Firebase project). Apple tends to reject apps that only show a website.
+
 ## Moving to the Hop Services Team and hopserves.com subdomains (2026-11)
 
 Everything (the six HOP projects, `waymark-mobility`, and the domains `hopserves.com` and
