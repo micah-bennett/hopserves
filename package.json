@@ -17,7 +17,8 @@
     "hop:remove-demo": "node scripts/remove-demo.mjs",
     "hop:reset-for-launch": "node scripts/reset-for-launch.mjs",
     "hop:add-facility": "node scripts/add-facility.mjs",
-    "hop:check-separation": "node scripts/check-separation.mjs"
+    "hop:check-separation": "node scripts/check-separation.mjs",
+    "hop:smoke": "python3 -I scripts/smoke-sites.py"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
