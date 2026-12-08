@@ -112,7 +112,7 @@ For hospitals and partner organizations. Counts HOP Client staff of that organiz
 
 | Feature | Status |
 |---|---|
-| One iOS/Android app with a "which portal?" chooser (HOP Client, Concierge Portal, Rep App; Console and Facility View as team links), remembered choice, Switch app button in every portal | Built, not yet run on a device or simulator (no Xcode/Android SDK on the build Mac) |
+| One iOS/Android app with a "which portal?" chooser (HOP Client, Concierge Portal, Rep App; Console and Facility View as team links), remembered choice, Switch app button in every portal | Built; runs on the iOS 27 simulator and Android emulator (2026-12-08), not yet on a real phone or in the stores |
 | Portals load inside the app; other links open in the phone's browser; offline screen; camera for Rep proof photos; app icon and splash | Built |
 | Push notifications | Not built. Needs Apple and Firebase accounts; `TODO(IT)` stub in `push.ts`. Wanted before the first App Store submission |
 | App Store / Google Play listings | Not started (needs the company developer accounts) |

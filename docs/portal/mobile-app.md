@@ -34,7 +34,7 @@ Google Play.
   `viewport-fit=cover` + `env(safe-area-inset-*)`. Android (Capacitor 8 draws edge to edge):
   Capacitor injects `--safe-area-inset-*`, and `portal.css` uses `max(env(...), var(--safe-area-inset-*))`.
 
-Versions: Capacitor **8.3.8** (pinned; 9.x was a week old when this was built). iOS 15+, Android 7+
+Versions: Capacitor **8.3.7** (pinned: the iOS Swift package has no 8.3.8 tag; 9.x was a week old when this was built). iOS 15+, Android 7+
 (minSdk 24), target SDK 36. iOS uses Swift Package Manager, so CocoaPods isn't needed.
 
 ## Changing things
@@ -66,10 +66,18 @@ Run `npx cap sync` from `apps/mobile`. The source images were made from
   is a `TODO(IT)` stub). Apple often rejects apps that only show a website (guideline 4.2);
   push notifications and the camera are the native features that make the case. Plan to build push
   before the first App Store submission.
-- **Never tested on a device or simulator.** This Mac had no Xcode or Android SDK when the app was
-  made. The chooser and offline screens were checked in Chrome; the in-app navigation was checked
-  against Capacitor's source. First run on a simulator: check the Switch app round trip, the
-  status-bar spacing on both platforms, and the Rep App camera.
+- **Simulator-tested 2026-12-08, not yet on a real phone.** The app launches on the iPhone 18 Pro
+  simulator (iOS 27.2) and the Android emulator (API 37). The chooser shows, and HOP Client opens
+  the live site inside the app. On Android, Switch app was tapped and goes back to the chooser.
+  Still to check: the Rep App camera on a real phone, and every portal's status-bar spacing.
+  Three fixes were needed to get here:
+  - The iOS Swift package has no 8.3.8 tag, so Capacitor is pinned to 8.3.7.
+  - iOS 27 won't launch apps without the scene lifecycle. The fix is the `SceneDelegate` at the
+    bottom of `AppDelegate.swift` and `UIApplicationSceneManifest` in `Info.plist`.
+  - Android Studio ships Java 25, which needs the Gradle wrapper at 9.1.0. AGP stays at 8.13.
+  From the command line, without switching the Mac's default, build with
+  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (iOS), or with
+  `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` (Android).
 - **Store listings.** Screenshots, description, privacy "nutrition label" (Apple) and data-safety
   form (Google), support URL, and a demo account for Apple's reviewers (they must be able to sign
   in to every portal on the chooser).

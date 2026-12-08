@@ -10,11 +10,11 @@
     "android": "cap open android"
   },
   "dependencies": {
-    "@capacitor/android": "8.3.8",
-    "@capacitor/core": "8.3.8",
-    "@capacitor/ios": "8.3.8"
+    "@capacitor/android": "8.3.7",
+    "@capacitor/core": "8.3.7",
+    "@capacitor/ios": "8.3.7"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.3.8"
+    "@capacitor/cli": "8.3.7"
   }
 }

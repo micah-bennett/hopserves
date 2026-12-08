@@ -47,3 +47,21 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+// iOS 27 refuses to launch apps that don't use the scene lifecycle, and the Capacitor 8
+// template predates it. Info.plist's UIApplicationSceneManifest points here and loads
+// Main.storyboard (the Capacitor bridge view) into the scene's window. Kept in this file
+// so the Xcode project needs no new file entry.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        for context in URLContexts {
+            _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: context.url, options: [:])
+        }
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, continue: userActivity) { _ in }
+    }
+}
