@@ -132,7 +132,7 @@ Facility View never stay signed in that long, and sign out after 30 minutes with
 Facility View and the HOP Client unit pulse now show only finished Monday to Sunday weeks, and each
 week is saved once and never recalculated. Before, the numbers updated live, so a manager watching
 them could work out one person's answer from how they moved when that person checked in.
-1. **Database update**: `npm run db:migrate` (adds `portal_wellness_weeks`; nothing deleted). Until
+1. ✅ Done 2026-12-27. **Database update**: `npm run db:migrate` (adds `portal_wellness_weeks`; nothing deleted). Until
    it runs, everything still works and still shows finished weeks only, but the weeks aren't saved,
    so a later sharing opt-out can still change a past week's number.
 2. **Retention** `[CONFIRM the period with counsel]`: check-ins older than 13 months can be deleted
