@@ -159,6 +159,8 @@ portal_door_events     id bigserial, job_id, actor_id, action ('unlock'|'lock'),
 portal_unit_signals    unit_id, day date, metric ('strain'|'stress'|'missed_breaks'|'requests'),
                        hour smallint null, value numeric, group_size int   (Facility View source)
 portal_support_actions id uuid, facility_id, unit_id, actions jsonb, sent_by, status ('sent'|'resolved'), request_id, created_at
+portal_wellness_weeks  scope ('facility'|'pulse'), key (facility id | unit id), week date (Monday), data jsonb
+                       (aggregates only), created_at; pk (scope, key, week). Frozen weekly totals
 ```
 
 Jobs and requests keep their full detail in JSONB `data`, exactly the starter's `Job` /
@@ -287,6 +289,17 @@ every project.
 
 - Facility View shows **unit totals only**, and any unit or cell with fewer than `MIN_GROUP_SIZE`
   (5) people is suppressed **server-side**, not just hidden in the UI. No names, ever.
+- **Finished weeks only, frozen (2026-12).** Facility View and the HOP Client unit pulse publish
+  only finished Monday–Sunday weeks (ET), never today or a rolling window, and each week is
+  computed once and stored in `portal_wellness_weeks` (`@hop/shared/server/wellnessWeeks`). A live
+  or sliding number moves when one person answers, and the before/after difference would reveal
+  that person's answer. Admins can't choose their own filters (only fixed metric × range).
+  `apps/facility/scripts/check-suppression.mts` asserts that check-ins in the current week change
+  nothing published. A sharing opt-out applies from the next unpublished week.
+- Check-ins are read only by HOP Client (the member's own) and Facility View (aggregates). The
+  Console and Rep App never read them, and check-ins never create requests.
+- Retention `[CONFIRM]`: `npm run hop:purge-old-wellness` deletes check-ins and frozen weeks older
+  than 13 months (preview unless `CONFIRM_PURGE_WELLNESS=1`).
 - No watch, calendar or schedule data is collected until a privacy/HIPAA review is done. Those
   screens show sample data and "Connect" flows that only record consent intent.
 - Proof photos and signatures are private: stored in the database and served only to signed-in users allowed to see the job (done 2026-11).

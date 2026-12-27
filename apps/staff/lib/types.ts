@@ -72,9 +72,11 @@ export type MeState = {
   history: Checkin[];
   pulse: {
     mine: { supported: number; word: string } | null;
-    /** Distinct people on my unit who answered this week. */
+    /** Monday of last week: results always describe that finished week, never the current one. */
+    resultsWeek: string;
+    /** Distinct people on my unit who answered last week (sent only at 5 or more, else 0). */
     respondents: number;
-    /** null until 5 or more people answered. */
+    /** Last week's unit totals; null under 5 people. Frozen once built, so they never change. */
     results: { avgSupported: number; supportedPct: number; words: [string, number][] } | null;
   };
   shift: ShiftPattern | null;

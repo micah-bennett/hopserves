@@ -72,7 +72,7 @@ export const PRIVACY: [name: string, whenOn: string, whenOff: string][] = [
   [
     "Share anonymized totals with my hospital",
     "Your check-ins count toward unit totals, shown to your organization only when 5 or more people answered. Never your name or your answers.",
-    "Off: your check-ins are left out of every total your organization sees."
+    "Off: your check-ins are left out of your organization's totals from this week on. Weeks already published stay as they are, and never show you individually."
   ]
 ];
 

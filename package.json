@@ -18,6 +18,7 @@
     "hop:reset-for-launch": "node scripts/reset-for-launch.mjs",
     "hop:add-facility": "node scripts/add-facility.mjs",
     "hop:check-separation": "node scripts/check-separation.mjs",
+    "hop:purge-old-wellness": "node scripts/purge-old-wellness.mjs",
     "hop:smoke": "python3 -I scripts/smoke-sites.py"
   },
   "dependencies": {

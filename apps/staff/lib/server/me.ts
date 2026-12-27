@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { MIN_GROUP_SIZE, STATUS_LABEL, appUrlFor, siteOrigin } from "@hop/shared/brand";
 import { json, sql } from "@hop/shared/server/db";
+import { frozenWeeks } from "@hop/shared/server/wellnessWeeks";
 import { createRequest, newId, setDoorState } from "@hop/shared/server/store";
 import type { JobStatus, PortalUser, StaffRequest } from "@hop/shared/types";
 import { BLOG_URL, HIDE_LB_KEY, PULSE_WORDS, SHARE_TOTALS_KEY, SOCIAL_LABEL, SOCIAL_NETWORKS, SOCIAL_POINTS, findReward, type SocialNetwork } from "../content";
@@ -282,21 +283,13 @@ export async function getMeState(user: PortalUser): Promise<MeState> {
   const monthStart = monthStartSql(day);
   const code = await ensureReferralCode(user.id);
 
-  const [profRaw, checkRaw, pulseMineRaw, pulseAggRaw, lifeRaw, redRaw, intRaw, playRaw, refRaw, socialRaw, lbRaw] = await Promise.all([
+  const [profRaw, checkRaw, pulseMineRaw, lifeRaw, redRaw, intRaw, playRaw, refRaw, socialRaw, lbRaw] = await Promise.all([
     sql()`SELECT unit_id, shift_pattern, consents FROM portal_staff_profiles WHERE user_id = ${user.id}`,
     sql()`
       SELECT day::text AS day, mood, stress, took_break, word FROM portal_checkins
       WHERE user_id = ${user.id} AND source = 'daily' ORDER BY day DESC LIMIT 400
     `,
     sql()`SELECT supported, word FROM portal_checkins WHERE user_id = ${user.id} AND source = 'pulse' AND day = ${week}::date`,
-    // My unit's pulse this week, from people who share totals. Shown only at MIN_GROUP_SIZE or more.
-    sql()`
-      SELECT c.supported, c.word, c.user_id FROM portal_checkins c
-      JOIN portal_staff_profiles s ON s.user_id = c.user_id
-      WHERE c.source = 'pulse' AND c.day = ${week}::date
-        AND c.unit_id = (SELECT unit_id FROM portal_staff_profiles WHERE user_id = ${user.id})
-        AND COALESCE(s.consents->${SHARE_TOTALS_KEY}::text->>'granted', 'true') <> 'false'
-    `,
     sql()`SELECT id, title, due_on::text AS due_on, done FROM portal_life_items WHERE user_id = ${user.id} ORDER BY done, due_on NULLS LAST, created_at DESC LIMIT 60`,
     sql()`
       SELECT x.id, x.reward_key, x.points, x.at, x.request_id, r.status AS req_status, j.status AS job_status
@@ -346,17 +339,20 @@ export async function getMeState(user: PortalUser): Promise<MeState> {
   const checkinDays = checks.filter((c) => c.day >= week && c.day <= day).length;
 
   const pulseMine = (pulseMineRaw as { supported: number; word: string }[])[0];
-  const agg = pulseAggRaw as { supported: number | null; word: string; user_id: string }[];
-  const respondents = new Set(agg.map((a) => a.user_id)).size;
+  // My unit's pulse results come from LAST week, the most recent finished one, frozen once built
+  // (portal_wellness_weeks). Live results would change as each person answers, and the change would
+  // give away what that person said. Shown only at MIN_GROUP_SIZE or more people.
+  const lastWeek = addDays(week, -7);
+  const unitPulse = prof?.unit_id ? (await frozenWeeks<PulseWeek>("pulse", prof.unit_id, [lastWeek], (w) => computePulse(prof.unit_id!, w))).get(lastWeek) : undefined;
+  const respondents = unitPulse?.respondents ?? 0;
   let results: MeState["pulse"]["results"] = null;
-  if (respondents >= MIN_GROUP_SIZE) {
-    const sup = agg.map((a) => Number(a.supported)).filter((v) => v >= 1);
-    const words = new Map<string, number>();
-    for (const a of agg) if (PULSE_WORDS.includes(a.word)) words.set(a.word, (words.get(a.word) ?? 0) + 1);
+  if (unitPulse && respondents >= MIN_GROUP_SIZE) {
+    const n = unitPulse.supported.reduce((a, b) => a + b, 0);
+    const sum = unitPulse.supported.reduce((a, c, i) => a + c * (i + 1), 0);
     results = {
-      avgSupported: sup.length ? Math.round((sup.reduce((s, v) => s + v, 0) / sup.length) * 10) / 10 : 0,
-      supportedPct: sup.length ? Math.round((sup.filter((v) => v >= 4).length / sup.length) * 100) : 0,
-      words: [...words.entries()].sort((a, b) => b[1] - a[1])
+      avgSupported: n ? Math.round((sum / n) * 10) / 10 : 0,
+      supportedPct: n ? Math.round(((unitPulse.supported[3] + unitPulse.supported[4]) / n) * 100) : 0,
+      words: Object.entries(unitPulse.words).sort((a, b) => b[1] - a[1])
     };
   }
 
@@ -397,7 +393,7 @@ export async function getMeState(user: PortalUser): Promise<MeState> {
     checkin: today,
     streak,
     history,
-    pulse: { mine: pulseMine ? { supported: Number(pulseMine.supported), word: pulseMine.word } : null, respondents, results },
+    pulse: { mine: pulseMine ? { supported: Number(pulseMine.supported), word: pulseMine.word } : null, resultsWeek: lastWeek, respondents: results ? respondents : 0, results },
     shift: prof?.shift_pattern ?? null,
     life,
     redemptions,
@@ -418,3 +414,29 @@ export async function getMeState(user: PortalUser): Promise<MeState> {
   };
 }
 
+
+/** One unit's frozen pulse week: how many answered, a count per answer 1–5, and counts of the preset words. */
+type PulseWeek = { respondents: number; supported: [number, number, number, number, number]; words: Record<string, number> };
+
+/** Builds the given finished pulse weeks for a unit, from people who share totals. Aggregates only. */
+async function computePulse(unitId: string, weeks: string[]): Promise<Map<string, PulseWeek>> {
+  const rows = (await sql()`
+    SELECT c.day::text AS week, c.supported, c.word, c.user_id FROM portal_checkins c
+    JOIN portal_staff_profiles s ON s.user_id = c.user_id
+    WHERE c.source = 'pulse' AND c.day = ANY(${weeks}::date[]) AND c.unit_id = ${unitId}
+      AND COALESCE(s.consents->${SHARE_TOTALS_KEY}::text->>'granted', 'true') <> 'false'
+  `) as { week: string; supported: number | null; word: string; user_id: string }[];
+  const out = new Map<string, PulseWeek>();
+  for (const w of weeks) {
+    const mine = rows.filter((r) => r.week === w);
+    const supported: PulseWeek["supported"] = [0, 0, 0, 0, 0];
+    for (const r of mine) {
+      const v = Number(r.supported);
+      if (v >= 1 && v <= 5) supported[v - 1]++;
+    }
+    const words: Record<string, number> = {};
+    for (const r of mine) if (PULSE_WORDS.includes(r.word)) words[r.word] = (words[r.word] ?? 0) + 1;
+    out.set(w, { respondents: new Set(mine.map((r) => r.user_id)).size, supported, words });
+  }
+  return out;
+}

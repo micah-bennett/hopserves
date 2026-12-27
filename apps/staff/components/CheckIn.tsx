@@ -4,6 +4,17 @@ import { usePhone } from "@hop/shared/ui/Phone";
 import { MOOD_FACES } from "@/lib/content";
 import { useStaff } from "./store";
 
+/**
+ * Enforced on the server: Facility View gets unit totals only, from finished weeks, frozen once
+ * published, with anything under MIN_GROUP_SIZE people removed (apps/facility/lib/server/aggregate.ts).
+ * No other app reads check-ins. Change this text only together with those rules.
+ */
+const PRIVACY_NOTE =
+  "Your answers are private. Your organization only sees unit totals, after each week ends, and only when at least 5 people are included. Your individual answers are never shared with your employer.";
+
+/** What each stress number means, shown on the scale and in the saved summary. */
+const STRESS_LABEL = ["Calm", "Slightly stressed", "Moderately stressed", "Very stressed", "Extremely stressed"];
+
 const kick = { fontSize: 12, fontWeight: 700, color: "var(--muted)", margin: "12px 0 6px", letterSpacing: ".06em", textTransform: "uppercase" } as const;
 
 /**
@@ -47,7 +58,7 @@ export function CheckInCard() {
               {c.word ? ` · "${c.word}"` : ""}
             </h3>
             <p style={{ fontSize: 12.5 }}>
-              Stress {c.stress} of 5 · {c.tookBreak ? "Got a real break" : "No real break yet"}
+              Stress {c.stress} of 5, {STRESS_LABEL[c.stress - 1]?.toLowerCase()} · {c.tookBreak ? "Took a proper break" : "No proper break yet"}
               {me.streak > 1 ? ` · ${me.streak} day streak` : ""}
             </p>
           </div>
@@ -65,7 +76,7 @@ export function CheckInCard() {
             Edit
           </button>
         </div>
-        <p className="mock" style={{ textAlign: "left", marginTop: 8 }}>Your organization only ever sees unit totals from 5+ people.</p>
+        <p className="mock" style={{ textAlign: "left", marginTop: 8 }}>{PRIVACY_NOTE}</p>
       </div>
     );
   }
@@ -102,19 +113,22 @@ export function CheckInCard() {
           </button>
         ))}
       </div>
-      <p style={kick}>Stress, 1 calm to 5 very stressed</p>
+      <p style={kick}>How stressed are you?</p>
       <div className="scale" role="radiogroup" aria-label="Stress">
         {[1, 2, 3, 4, 5].map((v) => (
-          <button key={v} role="radio" aria-checked={stress === v} className={stress === v ? "on" : ""} onClick={() => setStress(v)}>
+          <button key={v} role="radio" aria-checked={stress === v} aria-label={`${v}, ${STRESS_LABEL[v - 1]}`} className={stress === v ? "on" : ""} onClick={() => setStress(v)}>
             {v}
           </button>
         ))}
       </div>
-      <p style={kick}>Did you get a real break today?</p>
-      <div className="moods" style={{ marginTop: 0 }}>
+      <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "6px 2px 0", minHeight: 18 }}>
+        {stress ? <><b style={{ color: "var(--navy)" }}>{stress}</b> · {STRESS_LABEL[stress - 1]}</> : "1 Calm · 2 Slightly · 3 Moderately · 4 Very · 5 Extremely stressed"}
+      </p>
+      <p style={kick}>Did you get a proper break today?</p>
+      <div className="moods" style={{ marginTop: 0 }} role="radiogroup" aria-label="Break">
         {[true, false].map((v) => (
-          <button key={String(v)} className={`chip ${brk === v ? "on" : ""}`} onClick={() => setBrk(v)}>
-            {v ? "Yes" : "Not yet"}
+          <button key={String(v)} role="radio" aria-checked={brk === v} className={`chip ${brk === v ? "on" : ""}`} onClick={() => setBrk(v)}>
+            {v ? "Yes, I took a proper break" : "No, not yet"}
           </button>
         ))}
       </div>
@@ -129,7 +143,7 @@ export function CheckInCard() {
           </button>
         )}
       </div>
-      <p className="mock" style={{ textAlign: "left", marginTop: 8 }}>Your organization only ever sees unit totals from 5+ people.</p>
+      <p className="mock" style={{ textAlign: "left", marginTop: 8 }}>{PRIVACY_NOTE}</p>
     </div>
   );
 }

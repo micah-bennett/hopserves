@@ -11,13 +11,14 @@ import "../app/facility.css";
  * Facility View: unit totals only. Never individual staff data. Everything below MIN_GROUP_SIZE
  * people arrives from the server as `{ suppressed: true }` (or a unit with state "hidden") with no
  * number; this component only draws it hatched. All numbers are built from HOP Client check-ins
- * and HOP requests (lib/server/facility.ts). Refetches every 60 s so new check-ins show up.
+ * and HOP requests (lib/server/facility.ts). Built from finished weeks only (never today), so a
+ * number can't move when one person checks in. Refetches every 60 s for support status.
  */
 
 const METRIC_LABEL: Record<Metric, string> = { strain: "Overall strain", stress: "Stress", missed_breaks: "Missed breaks", requests: "HOP requests", mood: "Mood" };
-const RANGE_LABEL: Record<Range, string> = { today: "Today", week: "Last 7 days", next: "Next 72 hours forecast" };
+const RANGE_LABEL: Record<Range, string> = { week: "Last week", next: "This week forecast" };
 const PRIVACY = `Fewer than ${MIN_GROUP_SIZE} people, hidden for privacy`;
-const NO_CHECKINS = "No check-ins yet this week";
+const NO_CHECKINS = "No check-ins last week";
 const REFRESH_MS = 60_000;
 const CAT_LABEL: Record<string, string> = Object.fromEntries(JOB_TYPES.map(([k, , l]) => [k, l]));
 
@@ -87,7 +88,7 @@ const Lock = () => <span aria-hidden>🔒</span>;
 
 export default function FacilityApp({ facilityName }: { facilityName: string }) {
   const [metric, setMetric] = useState<Metric>("strain");
-  const [range, setRange] = useState<Range>("today");
+  const [range, setRange] = useState<Range>("week");
   const [data, setData] = useState<FacilityResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -120,7 +121,8 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
     load();
   }, [load]);
 
-  // Refetch every 60 s (and when the tab comes back) so new check-ins appear without a reload.
+  // Refetch every 60 s (and when the tab comes back) for support status. Wellness numbers only change
+  // when a week finishes.
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
@@ -218,7 +220,7 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
   const rowAvg = rowKnown.length ? Math.round(rowKnown.reduce((a, b) => a + b, 0) / rowKnown.length) : null;
   const selHidden = !selVisible || (selCell && "suppressed" in selCell);
 
-  const surge = data?.surge ?? { days: [], values: [] };
+  const surge = data?.surge ?? { weeks: [], values: [] };
   const k = data?.kpis;
 
   const supportBlock = (r: RadarEntry, compact: boolean) => {
@@ -273,7 +275,7 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
           <h2>No check-ins yet</h2>
           <p className="ps" style={{ margin: 0 }}>
             Staff check in once a day in HOP Client: how their mood and stress are, and whether they got a break. As soon as {MIN_GROUP_SIZE} or more
-            people on a unit have checked in, that unit&apos;s totals show up here, and this page updates on its own every minute. Units with fewer
+            people on a unit have checked in during a week, that unit&apos;s totals for that week show up here once the week is over. Units with fewer
             than {MIN_GROUP_SIZE} people stay hidden, and no one is ever shown individually. You can still send support to any unit below.
           </p>
         </div>
@@ -283,7 +285,7 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
         <div className="kpi">
           <small>Check-in participation</small>
           {!k ? <b>–</b> : "value" in k.participation ? (
-            <><b>{k.participation.value}%</b><span className="m">{k.participation.checkedIn} of {k.participation.enrolled} enrolled staff · last 7 days</span></>
+            <><b>{k.participation.value}%</b><span className="m">{k.participation.checkedIn} of {k.participation.enrolled} enrolled staff · last week</span></>
           ) : kpiHidden}
         </div>
         <div className="kpi">
@@ -291,7 +293,7 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
           {!k ? <b>–</b> : "value" in k.mood ? (
             <>
               <b>{k.mood.value}<span style={{ fontSize: 15, color: "var(--muted)", fontWeight: 600 }}> / 100</span></b>
-              {k.mood.delta === null ? <span className="m">Last 7 days</span> : (
+              {k.mood.delta === null ? <span className="m">Last week</span> : (
                 <span style={{ color: k.mood.delta < 0 ? "#b23e36" : "#23824a" }}>{signed(k.mood.delta)} vs the week before</span>
               )}
             </>
@@ -305,7 +307,7 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
         <div className="kpi">
           <small>HOP requests handled</small>
           {!k ? <b>–</b> : "value" in k.handled ? <b>{k.handled.value}</b> : <b style={{ color: "var(--muted)" }}><Lock /></b>}
-          <span className="m">Last 7 days · {k?.supportSent.value ?? 0} support action{k?.supportSent.value === 1 ? "" : "s"} sent{k && !("value" in k.handled) ? ` · requests hidden under ${MIN_GROUP_SIZE} people` : ""}</span>
+          <span className="m">Last week · {k?.supportSent.value ?? 0} support action{k?.supportSent.value === 1 ? "" : "s"} sent{k && !("value" in k.handled) ? ` · requests hidden under ${MIN_GROUP_SIZE} people` : ""}</span>
         </div>
       </div>
 
@@ -315,7 +317,7 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
           <div>
             <h2>Team heat map</h2>
             <p className="ps" style={{ margin: 0 }}>
-              {METRIC_LABEL[metric]} by unit and two-hour slot · {RANGE_LABEL[range]}{data?.asOf ? ` · today is ${shortDate(data.asOf)} (ET)` : ""} · anonymized
+              {METRIC_LABEL[metric]} by unit and two-hour slot · {RANGE_LABEL[range]}{data?.week ? ` · week of ${shortDate(data.week.from)} to ${shortDate(data.week.to)} (ET)` : ""} · anonymized
             </p>
           </div>
           <div className="seg2" role="group" aria-label="Time range">
@@ -456,8 +458,9 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
           Stress and mood are the average 1 to 5 check-in answer shown on a 0 to 100 scale (higher mood is better). Missed breaks is the share of daily
           check-ins that said no break. HOP requests are scaled to the unit&apos;s size: one request for every 10 enrolled staff in a two-hour slot is 100
           [CONFIRM scale]. Overall strain blends stress (45%), missed breaks (35%) and requests (20%) [CONFIRM weighting]. Any unit or slot with fewer than{" "}
-          {MIN_GROUP_SIZE} people is hidden on the server. Times are Eastern; the 10p+ column runs overnight to 6a.
-          {range === "next" && " The forecast is the last 7 days' average, adjusted by the last three days' direction [CONFIRM forecast model]."}
+          {MIN_GROUP_SIZE} people is hidden on the server. Numbers cover finished Monday to Sunday weeks only and never change once published, so no
+          one&apos;s answers can be worked out by watching them move. Times are Eastern; the 10p+ column runs overnight to 6a.
+          {range === "next" && " The forecast is last week's average, adjusted by its change from the week before [CONFIRM forecast model]."}
         </p>
       </div>
 
@@ -466,7 +469,7 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
         <div className="row between" style={{ flexWrap: "wrap", gap: 12 }}>
           <div>
             <h2>Burnout Radar</h2>
-            <p className="ps" style={{ margin: 0 }}>Each unit gets a risk score from 0 to 100 from the last 7 days of strain. Pick the support and send it in one tap.</p>
+            <p className="ps" style={{ margin: 0 }}>Each unit gets a risk score from 0 to 100 from last week&apos;s strain. Pick the support and send it in one tap.</p>
           </div>
           <div className="subtabs" style={{ margin: 0, padding: 0 }}>
             {([["all", "All units"], ["high", "High"], ["watch", "Watch"], ["sent", "Support sent"]] as const).map(([f, l]) => (
@@ -545,7 +548,7 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
       <div className="cgrid">
         <div className="panel">
           <h2>Department breakdown</h2>
-          <p className="ps">Last 7 days, per unit. Mood and stress are 0 to 100. Units with fewer than {MIN_GROUP_SIZE} people who checked in are hidden.</p>
+          <p className="ps">Last week, per unit. Mood and stress are 0 to 100. Units with fewer than {MIN_GROUP_SIZE} people who checked in are hidden.</p>
           <div className="tbl-wrap">
             <table>
               <thead><tr><th>Department</th><th>Enrolled</th><th>Check-ins</th><th>Mood</th><th>Stress</th><th>Missed breaks</th><th>Top request</th><th>Risk</th></tr></thead>
@@ -588,20 +591,21 @@ export default function FacilityApp({ facilityName }: { facilityName: string }) 
       <div className="cgrid">
         <div className="panel">
           <div className="row between" style={{ flexWrap: "wrap", gap: 10 }}>
-            <div><h2>Surge Shield</h2><p className="ps" style={{ margin: 0 }}>Last 14 days: each day&apos;s peak two-hour strain, averaged over visible units</p></div>
+            <div><h2>Surge Shield</h2><p className="ps" style={{ margin: 0 }}>Last 8 weeks: each week&apos;s peak two-hour strain, averaged over visible units</p></div>
             <span className="tag g" title="TODO(IT): pre staging should create a Console item">Pre staging coming soon</span>
           </div>
-          <div className="surge">{surge.values.map((v, i) => <i key={i} className={v !== null && v > 62 ? "hi" : ""} style={{ height: `${v ?? 0}%` }} title={v === null ? `${surge.days[i]}: not enough check-ins` : `${surge.days[i]}: ${v}`} />)}</div>
-          <div className="surge" style={{ height: "auto", margin: 0 }}>
-            {surge.days.map((d) => <small key={d} style={{ fontSize: 10, color: "var(--muted)", textAlign: "center" }}>{new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }).slice(0, 2)}</small>)}
+          <div className="surge" style={{ gridTemplateColumns: `repeat(${Math.max(1, surge.values.length)},1fr)` }}>{surge.values.map((v, i) => <i key={i} className={v !== null && v > 62 ? "hi" : ""} style={{ height: `${v ?? 0}%` }} title={v === null ? `Week of ${shortDate(surge.weeks[i])}: not enough check-ins` : `Week of ${shortDate(surge.weeks[i])}: ${v}`} />)}</div>
+          <div className="surge" style={{ height: "auto", margin: 0, gridTemplateColumns: `repeat(${Math.max(1, surge.weeks.length)},1fr)` }}>
+            {surge.weeks.map((d) => <small key={d} style={{ fontSize: 10, color: "var(--muted)", textAlign: "center" }}>{shortDate(d)}</small>)}
           </div>
-          <p className="note">High strain days are in coral. A day only shows when a two-hour slot had {MIN_GROUP_SIZE} or more people check in.</p>
+          <p className="note">High strain weeks are in coral. A week only shows when a two-hour slot had {MIN_GROUP_SIZE} or more people check in.</p>
         </div>
         <div className="panel">
           <h2>How this works</h2>
           <p className="ps" style={{ margin: 0 }}>
             Built from HOP Client check-ins and requests. Units with fewer than {MIN_GROUP_SIZE} people are hidden. Individuals are never shown.
-            Staff who turn off &quot;Share anonymized totals with my organization&quot; are left out of every number.
+            Only finished weeks are published, and each one is frozen. Staff who turn off &quot;Share anonymized totals with my organization&quot; are
+            left out from the next week on.
           </p>
         </div>
       </div>

@@ -46,7 +46,7 @@ organization"; the final label/tagline is `[CONFIRM]` with leadership.
 | Sign-up (facility, unit, optional referral code) | Real |
 | Requests: Ask, Clutch, Overtime Rescue, Voice drop (speech or typed), Life Admin, Moments | Real `portal_requests` |
 | My requests: live status, rep updates, photo proof, rate 1–5 (`portal_ratings`), message the rep | Real |
-| Daily check-in (mood, stress, break, one word) and weekly pulse (`portal_checkins`) | Real; feeds the Facility View in aggregate |
+| Daily check-in (mood, stress with labels 1 Calm to 5 Extremely stressed, "Yes, I took a proper break / No, not yet", one word) and weekly pulse (`portal_checkins`) | Real; feeds the Facility View in aggregate. Unit pulse results show last finished week only, frozen |
 | "Share anonymized totals with my hospital" (default on) | Real; off = excluded from every hospital number |
 | Shift pattern (You → shifts), Today's shift bar and Week | Real (user-entered) |
 | Week → Month calendar: my shifts, my requests (on the day the Console booked, else the Week window I picked) and Life Admin reminders with a due date; "+ Calendar" on requests and reminders | Real. A picked Week window now sends its day and times with the request (`StaffRequest.date/start/end`) |
@@ -108,7 +108,7 @@ For hospitals and partner organizations. Counts HOP Client staff of that organiz
 
 | Feature | Status |
 |---|---|
-| Heat map (Strain, Stress, Missed breaks, HOP requests, Mood) × Today / Last 7 days / Next 72 hours | Real, from `portal_checkins` + `portal_requests` (formulas `[CONFIRM]`, see `apps/facility/lib/server/aggregate.ts`) |
+| Heat map (Strain, Stress, Missed breaks, HOP requests, Mood) × Last week / This week forecast | Real, from `portal_checkins` + `portal_requests` (formulas `[CONFIRM]`, see `apps/facility/lib/server/aggregate.ts`). Finished weeks only, frozen in `portal_wellness_weeks` (2026-12; "Today" removed so no one's answer can be worked out from live changes). Surge Shield is 8 weekly peaks |
 | Privacy floor: < 5 distinct people → `{suppressed: true}`; a unit with nobody is "No check-ins yet"; opted-out staff excluded | Real; asserts in `apps/facility/scripts/check-suppression.mts` |
 | KPIs: participation, average mood vs last week, units on high alert, requests handled, support sent | Real |
 | Department table, 8-week mood/stress trend, Burnout Radar, Surge Shield (14-day history) | Real |

@@ -357,3 +357,18 @@ CREATE INDEX IF NOT EXISTS portal_proof_files_job_idx ON portal_proof_files (job
 -- Facility View sessions also end after 30 minutes without activity, measured from last_seen_at.
 ALTER TABLE portal_sessions ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE portal_login_codes ADD COLUMN IF NOT EXISTS remember BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- v2.5 (2026-12): frozen weekly wellness totals. Facility View and the HOP Client unit pulse publish
+-- only finished Monday–Sunday weeks (America/New_York). Each week's aggregates are computed once and
+-- stored here, so later edits, sharing opt-outs or unit moves can never shift a published number
+-- (which would let someone work out one person's answers by comparing two versions).
+-- scope 'facility' (key = facility id) or 'pulse' (key = unit id); week = that week's Monday.
+-- data holds counts and sums only, never a user id, name or check-in word. Server-side only.
+CREATE TABLE IF NOT EXISTS portal_wellness_weeks (
+  scope TEXT NOT NULL CHECK (scope IN ('facility', 'pulse')),
+  key TEXT NOT NULL,
+  week DATE NOT NULL,
+  data JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (scope, key, week)
+);

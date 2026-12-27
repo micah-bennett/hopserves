@@ -13,6 +13,9 @@ const SUB: [string, string][] = [["pulse", "Pulse"], ["refer", "Invite"], ["comm
  * invite link with the real count of people who joined with it, and a Coming soon card for the
  * community (groups, feed, news).
  */
+/** "2026-12-14" → "Dec 14". */
+const weekLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
 export function Crew() {
   const { me, act } = useStaff();
   const { toast } = usePhone();
@@ -80,10 +83,10 @@ export function Crew() {
               </button>
             </div>
             <div className="card">
-              <h3>Your unit this week</h3>
+              <h3>Your unit last week</h3>
               {pulse.results ? (
                 <>
-                  <p style={{ fontSize: 12, marginBottom: 8 }}>{pulse.respondents} people answered</p>
+                  <p style={{ fontSize: 12, marginBottom: 8 }}>{pulse.respondents} people answered in the week of {weekLabel(pulse.resultsWeek)}</p>
                   <div className="row between" style={{ padding: "6px 0" }}>
                     <span style={{ fontSize: 13.5 }}>Felt supported (4 or 5)</span>
                     <b style={{ color: "var(--navy)" }}>{pulse.results.supportedPct}%</b>
@@ -104,7 +107,8 @@ export function Crew() {
                 </>
               ) : (
                 <p>
-                  Results show once {MIN_GROUP_SIZE} people on your unit answer. {pulse.respondents} so far.
+                  Results appear the Monday after a week ends, when {MIN_GROUP_SIZE} or more people on your unit answered that week. Last week didn&apos;t
+                  reach {MIN_GROUP_SIZE}.
                 </p>
               )}
             </div>
@@ -136,7 +140,7 @@ export function Crew() {
               />
             </div>
             <button className="btn p w" disabled={busy || !scale} onClick={submit}>{busy ? "Sending…" : pulse.mine ? "Update my answer" : "Send my answer"}</button>
-            <p className="mock">One answer a week. Your unit sees totals only when {MIN_GROUP_SIZE} or more people answer, never who said what.</p>
+            <p className="mock">One answer a week. Your unit sees totals only after the week ends, and only when {MIN_GROUP_SIZE} or more people answered. Never who said what.</p>
           </>
         ))}
       {crew === "refer" && (

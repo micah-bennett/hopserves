@@ -127,6 +127,19 @@ Facility View never stay signed in that long, and sign out after 30 minutes with
 2. Nothing else to set. Anyone already signed in to Console or Facility View is signed out after 30
    minutes without use; everyone else keeps their current session until it runs out.
 
+## v2.5 (2026-12): wellness privacy, finished weeks only
+
+Facility View and the HOP Client unit pulse now show only finished Monday to Sunday weeks, and each
+week is saved once and never recalculated. Before, the numbers updated live, so a manager watching
+them could work out one person's answer from how they moved when that person checked in.
+1. **Database update**: `npm run db:migrate` (adds `portal_wellness_weeks`; nothing deleted). Until
+   it runs, everything still works and still shows finished weeks only, but the weeks aren't saved,
+   so a later sharing opt-out can still change a past week's number.
+2. **Retention** `[CONFIRM the period with counsel]`: check-ins older than 13 months can be deleted
+   with `npm run hop:purge-old-wellness` (with `DATABASE_URL` set). On its own it only shows what it
+   would delete. To delete, add `CONFIRM_PURGE_WELLNESS=1`. That deletion is permanent. Run it once a
+   month, or ask for it to be automated once the period is agreed.
+
 ## Where notifications go (2026-11)
 
 Every HOP notification goes to **info@hopserves.com**: the public site's contact form and instant

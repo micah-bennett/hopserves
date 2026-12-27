@@ -26,7 +26,19 @@ assert.notEqual(suppress(1, 1), suppress(1, 1), "fresh object each time (no shar
 // ── Synthetic facility ──
 const today = "2026-10-19";
 const wins = windowsFor(today);
-const days = wins.filter((w) => w.key.startsWith("d")).map((w) => w.from); // last 14 days
+// Every day from the first published week up to and including today (the current, unfinished week).
+const days: string[] = [];
+for (let d = wins[0].from; d <= today; d = new Date(Date.parse(d + "T00:00:00Z") + 86400000).toISOString().slice(0, 10)) days.push(d);
+const lastWeekEnd = wins.at(-1)!.to;
+
+// ── Only finished, non-overlapping weeks are ever published ──
+assert.equal(wins.length, 8);
+for (const [i, w] of wins.entries()) {
+  assert.equal(new Date(w.from + "T00:00:00Z").getUTCDay(), 1, "weeks start on Monday");
+  assert.equal(w.days, 7);
+  if (i) assert.ok(w.from > wins[i - 1].to, "weeks never overlap");
+}
+assert.ok(lastWeekEnd < today, "the current week is never published");
 const big = "00000000-0000-4000-8000-000000000011"; // 6 people + 3 opted out
 const small = "00000000-0000-4000-8000-000000000017"; // 4 people
 const exact = "00000000-0000-4000-8000-000000000013"; // exactly 5 people, all check in at 8a and 2p
@@ -49,8 +61,8 @@ for (const day of days) {
     events.push({ person: person(exact, i), unitId: exact, day, hour: 14, kind: "checkin", source: "pulse", mood: 5, stress: 2 });
   }
 }
-// One person on the exact unit checks in alone at 8p: that slot (1 person) must be hidden.
-events.push({ person: person(exact, 0), unitId: exact, day: today, hour: 20, kind: "checkin", source: "pulse", mood: 1, stress: 5 });
+// One person on the exact unit checks in alone at 8p last week: that slot (1 person) must be hidden.
+events.push({ person: person(exact, 0), unitId: exact, day: lastWeekEnd, hour: 20, kind: "checkin", source: "pulse", mood: 1, stress: 5 });
 
 const rows = rollup(events, wins);
 const units = [
@@ -104,9 +116,9 @@ for (const metric of METRICS) {
     if (b.state === "visible" && e.state === "visible") {
       assert.ok("value" in b.cells[1], `${where}: big unit 8a cell visible`);
       assert.ok("value" in e.cells[1], `${where}: exact unit 8a cell visible`);
-      // 8p on the exact unit: only one person (and only today). Hidden or no data, never a value.
+      // 8p on the exact unit: only one person. Hidden, never a value.
       assert.ok(!("value" in e.cells[7]), `${where}: 1-person slot must not show a value`);
-      if (range === "today") assert.deepEqual(e.cells[7], S, `${where}: 1-person slot is exactly { suppressed: true }`);
+      if (range === "week") assert.deepEqual(e.cells[7], S, `${where}: 1-person slot is exactly { suppressed: true }`);
       assert.equal(b.staff, 12);
     }
     if (metric === "mood" && range === "week" && b.state === "visible") assert.deepEqual(b.cells[1], { value: Math.round(scale5(4)) });
@@ -127,8 +139,19 @@ for (const metric of METRICS) {
   }
 }
 
+// Check-ins in the current week never move a published number: the output is identical with or
+// without a burst of extreme answers today, for every metric and range.
+const burst: EventRow[] = Array.from({ length: 6 }, (_, i) => ({ person: person(big, i), unitId: big, day: today, hour: 8, kind: "checkin" as const, source: "daily" as const, mood: 1, stress: 5, tookBreak: false }));
+for (const metric of METRICS) {
+  for (const range of RANGES) {
+    const a = buildFacilityView({ units, today, rows: rollup(events, wins), enrolled, metric, range });
+    const b = buildFacilityView({ units, today, rows: rollup([...events, ...burst], wins), enrolled, metric, range });
+    assert.deepEqual(b, a, `${metric}/${range}: today's check-ins must not change anything published`);
+  }
+}
+
 // A brand-new facility: no check-ins, everything empty, no KPI numbers.
-const fresh = buildFacilityView({ units, today, rows: [], enrolled, metric: "strain", range: "today" });
+const fresh = buildFacilityView({ units, today, rows: [], enrolled, metric: "strain", range: "week" });
 assert.equal(fresh.noCheckins, true);
 assert.ok(fresh.units.every((u) => u.state === "empty"));
 assert.deepEqual(fresh.kpis.participation, S);

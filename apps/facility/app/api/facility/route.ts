@@ -8,7 +8,7 @@ import { loadFacilityView, resolveSupport, sendSupport } from "@/lib/server/faci
 export const dynamic = "force-dynamic";
 
 /*
- * GET  /api/facility?metric=strain|stress|missed_breaks|requests|mood&range=today|week|next
+ * GET  /api/facility?metric=strain|stress|missed_breaks|requests|mood&range=week|next
  *      → FacilityResponse (lib/server/facility.ts). Built from portal_checkins + portal_requests.
  * POST /api/facility?action=support  { unitId, actions: string[] }
  * POST /api/facility?action=resolve  { unitId }
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const querySchema = z.object({
   metric: z.enum(METRICS).catch("strain"),
-  range: z.enum(RANGES).catch("today")
+  range: z.enum(RANGES).catch("week")
 });
 
 const supportSchema = z.object({

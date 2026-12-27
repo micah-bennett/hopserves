@@ -17,7 +17,11 @@
  * - No user id, name, check-in word or per-person value ever reaches this module's output. The
  *   SQL never selects them; rollup()'s `person` key is only used to count distinct people.
  * - Staff whose "Share anonymized totals with my hospital" consent is off are excluded from
- *   every number (check-ins and requests).
+ *   every number (check-ins and requests) from the next unpublished week on.
+ * - Only finished Monday–Sunday weeks (ET) are ever published, never today or a rolling window.
+ *   Windows never overlap, and each week is frozen once computed (portal_wellness_weeks, see
+ *   lib/server/facility.ts). A live or sliding number changes when one person checks in, and
+ *   comparing the before and after would give away that person's answer.
  *
  * Only import this from server code (route handlers, lib/server/facility.ts). The client imports
  * types only.
@@ -31,7 +35,8 @@ export type Cell = { value: number } | Suppressed | { missing: true };
 
 export const METRICS = ["strain", "stress", "missed_breaks", "requests", "mood"] as const;
 export type Metric = (typeof METRICS)[number];
-export const RANGES = ["today", "week", "next"] as const;
+/** "week" = the last finished week; "next" = that week nudged by its change from the week before. */
+export const RANGES = ["week", "next"] as const;
 export type Range = (typeof RANGES)[number];
 
 /**
@@ -116,8 +121,10 @@ export interface Kpis {
 export interface FacilityViewData {
   metric: Metric;
   range: Range;
-  /** Today's date in America/New_York. "Today" always means this day. */
+  /** Today's date in America/New_York. */
   asOf: string;
+  /** The finished week everything is built from (Monday to Sunday, ET). */
+  week: { from: string; to: string };
   /** No check-ins at all in the last 8 weeks: the UI shows the getting-started state. */
   noCheckins: boolean;
   hours: string[];
@@ -125,10 +132,10 @@ export interface FacilityViewData {
   /** Per hour, the mean over visible units' visible cells only. */
   hourAvg: (number | null)[];
   radar: RadarEntry[];
-  /** Per day for the last 14 days: each visible unit's peak two-hour strain, averaged. */
-  surge: { days: string[]; values: (number | null)[] };
+  /** Per finished week (8, oldest first, by Monday): each visible unit's peak two-hour strain, averaged. */
+  surge: { weeks: string[]; values: (number | null)[] };
   departments: DeptRow[];
-  /** 8 weeks (rolling 7-day windows ending today): facility mood and stress 0–100; null = fewer than the floor. */
+  /** 8 finished weeks: facility mood and stress 0–100; null = fewer than the floor. */
   trend: { weeks: string[]; mood: (number | null)[]; stress: (number | null)[] };
   kpis: Kpis;
 }
@@ -202,26 +209,24 @@ export function etDay(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/** Monday of the ET week containing `day`. */
+export function mondayOf(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  return addDays(day, -((d.getUTCDay() + 6) % 7));
+}
+
 /**
- * d0…d13: the last 14 single days (d13 = today). w0…w7: eight rolling 7-day windows ending today
- * (w7 = the last 7 days, w6 = the 7 before). recent / earlier: the last 3 days and the 4 before,
- * for the forecast.
+ * w0…w7: the eight most recent finished Monday–Sunday weeks (w7 = last week, w6 = the week before).
+ * The current week is never included, so nothing published moves while people are checking in.
  */
 export function windowsFor(today: string): Win[] {
-  const out: Win[] = [];
-  for (let i = 0; i < 14; i++) {
-    const d = addDays(today, i - 13);
-    out.push({ key: `d${i}`, from: d, to: d, days: 1 });
-  }
-  for (let i = 0; i < 8; i++) {
-    const to = addDays(today, (i - 7) * 7);
-    out.push({ key: `w${i}`, from: addDays(to, -6), to, days: 7 });
-  }
-  out.push({ key: "recent", from: addDays(today, -2), to: today, days: 3 });
-  out.push({ key: "earlier", from: addDays(today, -6), to: addDays(today, -3), days: 4 });
-  return out;
+  const lastMonday = addDays(mondayOf(today), -7);
+  return Array.from({ length: 8 }, (_, i) => {
+    const from = addDays(lastMonday, (i - 7) * 7);
+    return { key: `w${i}`, from, to: addDays(from, 6), days: 7 };
+  });
 }
-const TODAY = "d13", WEEK = "w7", PRIOR = "w6";
+const WEEK = "w7", PRIOR = "w6";
 
 // ── Rows in ──────────────────────────────────────────────────────────────────
 
@@ -384,14 +389,14 @@ export function buildFacilityView(input: BuildInput): FacilityViewData {
 
   /** One heat-map cell for the selected range, before suppression. */
   const rangePoint = (unitId: string, m: Metric, slot: number, r: Range): Pt | null => {
-    if (r === "today") return pt(TODAY, unitId, slot, m);
     const w = pt(WEEK, unitId, slot, m);
     if (r === "week" || !w) return w;
-    // "next": the 7-day mean, nudged by the last 3 days vs the 4 before. [CONFIRM forecast model]
-    const recent = pt("recent", unitId, slot, m), earlier = pt("earlier", unitId, slot, m);
+    // "next": last week, nudged by its change from the week before. Both weeks are finished and
+    // frozen. [CONFIRM forecast model]
+    const before = pt(PRIOR, unitId, slot, m);
     const ok = (p: Pt | null): p is Pt => !!p && Number.isFinite(p.v);
-    const drift = ok(recent) && ok(earlier) && earlier.v > 0 ? Math.max(-0.1, Math.min(0.15, recent.v / earlier.v - 1)) : 0;
-    return { v: w.v * (1 + drift), n: Math.min(w.n, recent?.n ?? Infinity, earlier?.n ?? Infinity) };
+    const drift = ok(before) && ok(w) && before.v > 0 && before.n >= min ? Math.max(-0.1, Math.min(0.15, w.v / before.v - 1)) : 0;
+    return { v: w.v * (1 + drift), n: w.n };
   };
 
   const stateOf = (unitId: string, win = WEEK): UnitState => {
@@ -498,13 +503,15 @@ export function buildFacilityView(input: BuildInput): FacilityViewData {
     };
   });
 
-  // ── Surge Shield: 14 days of each day's peak two-hour strain, averaged over visible units ──
-  const surgeDays = Array.from({ length: 14 }, (_, i) => wins.get(`d${i}`)!.from);
+  // ── Surge Shield: 8 finished weeks of each unit's peak two-hour strain, averaged over the units
+  // above the floor in that week ──
+  const surgeWins = Array.from({ length: 8 }, (_, i) => wins.get(`w${i}`)!);
   const surge = {
-    days: surgeDays,
-    values: surgeDays.map((_, i) => {
-      const vs = visible
-        .map((u) => slotCells(u.id, `d${i}`, "strain").filter(isValue).map((c) => c.value))
+    weeks: surgeWins.map((w) => w.from),
+    values: surgeWins.map((w) => {
+      const vs = input.units
+        .filter((u) => stateOf(u.id, w.key) === "visible")
+        .map((u) => slotCells(u.id, w.key, "strain").filter(isValue).map((c) => c.value))
         .filter((xs) => xs.length)
         .map((xs) => Math.max(...xs));
       const m = mean(vs);
@@ -576,5 +583,6 @@ export function buildFacilityView(input: BuildInput): FacilityViewData {
 
   const noCheckins = !trendWins.some((w) => (bucket(w.key, null, null)?.checkins ?? 0) > 0);
 
-  return { metric, range, asOf: today, noCheckins, hours: HOUR_LABELS, units, hourAvg, radar, surge, departments, trend, kpis };
+  const wk = wins.get(WEEK)!;
+  return { metric, range, asOf: today, week: { from: wk.from, to: wk.to }, noCheckins, hours: HOUR_LABELS, units, hourAvg, radar, surge, departments, trend, kpis };
 }
