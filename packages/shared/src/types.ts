@@ -69,6 +69,11 @@ export interface Job {
   pickup: string;
   drop: string;
   window: string;
+  /** When the job is scheduled: "YYYY-MM-DD", HOP local time. Older jobs have none (see createdAt). */
+  date?: string;
+  /** Scheduled start and end, "HH:MM" 24 hour. `window` stays the rep-facing text. */
+  start?: string;
+  end?: string;
   dist?: string;
   vendor: Vendor | null;
   items: string[];
@@ -89,6 +94,8 @@ export interface Job {
   attn: { r: string; n?: string } | null;
   share: boolean;
   updatedAt: number;
+  /** When it was dispatched (ms). Filled from the row by listJobs; the calendar's fallback day. */
+  createdAt?: number;
 }
 
 export type RequestStatus = "new" | "dispatched" | "completed" | "cancelled";
@@ -163,6 +170,10 @@ export interface StaffRequest {
   text: string;
   urgent?: boolean;
   window?: string;
+  /** HOP Client: the day of a Week window the member picked ("YYYY-MM-DD"), with its times. */
+  date?: string;
+  start?: string;
+  end?: string;
   source?: RequestSource;
   createdAt: number;
   status: RequestStatus;
@@ -175,6 +186,10 @@ export interface StaffRequest {
 export interface MyRequest extends StaffRequest {
   jobStatus: JobStatus | null;
   repFirst: string | null;
+  /** The dispatched job's schedule, when the Console set one. */
+  jobDate?: string | null;
+  jobStart?: string | null;
+  jobEnd?: string | null;
 }
 
 export type ThreadKind = "staff" | "rep" | "job";

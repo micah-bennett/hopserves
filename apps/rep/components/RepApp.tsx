@@ -1,11 +1,13 @@
 "use client";
 import { proofSrc } from "@hop/shared/proof";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { downloadIcs, fmtRange, fmtYmd, isYmd, monthOf, todayYmd, type CalEvent } from "@hop/shared/calendar";
 import { ApiError, j as api, messagesApi, useJobs } from "@hop/shared/client";
 import { nowT } from "@hop/shared/time";
 import type { Door, Job, JobStatus, LogEntry, ThreadKind, ThreadSummary } from "@hop/shared/types";
 import { SignOutButton } from "@hop/shared/ui/AppHeader";
 import { MessageThread } from "@hop/shared/ui/MessageThread";
+import { DayAgenda, MonthCalendar } from "@hop/shared/ui/Calendar";
 import { ICONS, Phone, usePhone } from "@hop/shared/ui/Phone";
 import { SignaturePad } from "@hop/shared/ui/SignaturePad";
 import { StatusSteps, statusPill } from "@hop/shared/ui/StatusSteps";
@@ -33,6 +35,28 @@ const maps = (q: string) => "https://www.google.com/maps/search/?api=1&query=" +
 const firstName = (s: string) => s.split(" ")[0];
 const errMsg = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Something went wrong. Try again.");
 const big = { fontSize: 22, fontFamily: "Montserrat" } as const;
+
+/** "Wed, Dec 30 · 7:30 to 8:00 AM", or the window text for a job dispatch didn't schedule. */
+const jobWhen = (j: Job) => (isYmd(j.date) ? [fmtYmd(j.date), fmtRange(j.start, j.end) || j.window].filter(Boolean).join(" · ") : j.window);
+
+/**
+ * "Add to calendar": an .ics file for the rep's own calendar app. Title and time only, plus a link
+ * back to the Rep App: no client name, phone or address leaves HOP.
+ */
+function addJobToCalendar(j: Job) {
+  if (!isYmd(j.date)) return;
+  downloadIcs(`hop-job-${j.id}`, [
+    {
+      uid: `job-${j.id}`,
+      title: `HOP job: ${j.title}`,
+      date: j.date,
+      start: j.start,
+      end: j.end,
+      description: "Open the HOP Rep App for the client, address and checklist.",
+      url: window.location.origin
+    }
+  ]);
+}
 
 function upload(dataUrl: string, kind: "photo" | "signature", jobId: string) {
   return api<{ url: string }>("/api/uploads", { method: "POST", body: JSON.stringify({ dataUrl, kind, jobId }) });
@@ -86,7 +110,8 @@ export default function RepApp({ me }: { me: Me }) {
   const replace = useCallback((saved: Job) => setJobs((all) => all.map((x) => (x.id === saved.id ? saved : x))), [setJobs]);
 
   const tabs = [
-    { key: "jobs", label: "Jobs", icon: ICONS.plan },
+    { key: "jobs", label: "Jobs", icon: ICONS.list },
+    { key: "schedule", label: "Schedule", icon: ICONS.plan },
     { key: "job", label: "Active", icon: ICONS.check },
     { key: "inbox", label: unread ? `Inbox (${unread})` : "Inbox", icon: ICONS.chat },
     { key: "me", label: "Me", icon: ICONS.heart }
@@ -108,6 +133,7 @@ export default function RepApp({ me }: { me: Me }) {
         {tab === "jobs" && (
           <JobsList loaded={loaded} rep={me.first} jobs={mine} stats={stats} onOpen={(id) => { setCur(id); setTab("job"); }} update={update} goMe={() => setTab("me")} />
         )}
+        {tab === "schedule" && <Schedule jobs={mine} loaded={loaded} onOpen={(id) => { setCur(id); setTab("job"); }} />}
         {tab === "job" &&
           (job ? (
             <JobDetail key={job.id} job={job} meId={me.id} update={update} replace={replace} onCompleted={refreshStats} />
@@ -119,6 +145,53 @@ export default function RepApp({ me }: { me: Me }) {
       </Phone>
       <aside className="side right" />
     </div>
+  );
+}
+
+/** Schedule tab: my jobs on the days dispatch booked them, and open jobs that don't have a day yet. */
+function Schedule({ jobs, loaded, onOpen }: { jobs: Job[]; loaded: boolean; onOpen: (id: string) => void }) {
+  const [month, setMonth] = useState(() => monthOf(todayYmd()));
+  const [day, setDay] = useState(() => todayYmd());
+  const events: CalEvent[] = jobs.filter((j) => isYmd(j.date)).map((j) => ({
+    id: j.id,
+    date: j.date!,
+    start: j.start,
+    end: j.end,
+    icon: j.icon,
+    title: j.title,
+    sub: `${j.client} · ${j.attn ? "Needs attention" : statusPill(j)[0]}`,
+    tone: j.attn ? "alert" : j.status === "completed" ? "done" : j.status === "offer" ? "request" : "job"
+  }));
+  const unscheduled = jobs.filter((j) => !isYmd(j.date) && j.status !== "completed");
+  return (
+    <>
+      <div className="hello disp">My schedule</div>
+      <div className="sub">Jobs on the day dispatch booked them. Tap one to open it.</div>
+      <MonthCalendar month={month} onMonth={setMonth} selected={day} onSelect={setDay} events={events} legend={["job", ["request", "New offer"], "alert", "done"]} />
+      <DayAgenda
+        day={day}
+        events={events}
+        empty={loaded ? "No jobs booked for this day." : "Loading your jobs..."}
+        onOpen={(e) => onOpen(e.id)}
+        action={(e) => {
+          const j = jobs.find((x) => x.id === e.id);
+          return j && j.status !== "offer" && j.status !== "completed" ? (
+            <button className="btn o" aria-label={`Add ${j.title} to my calendar`} onClick={() => addJobToCalendar(j)}>+ Calendar</button>
+          ) : null;
+        }}
+      />
+      {unscheduled.length > 0 && (
+        <>
+          <div className="sect"><h2>No day set yet</h2><span className="tag g">{unscheduled.length}</span></div>
+          {unscheduled.map((j) => (
+            <div key={j.id} className="card jobc" onClick={() => onOpen(j.id)}>
+              <h3>{j.icon} {j.title}</h3>
+              <p style={{ fontSize: 12.5 }}>{j.window} · {statusPill(j)[0]}</p>
+            </div>
+          ))}
+        </>
+      )}
+    </>
   );
 }
 
@@ -189,7 +262,7 @@ function JobsList({
             <div className="ico t">{j.icon}</div>
             <div>
               <h3>{j.title}</h3>
-              <p style={{ fontSize: 12.5 }}>{j.window}{j.dist ? " · " + j.dist : ""}</p>
+              <p style={{ fontSize: 12.5 }}>{jobWhen(j)}{j.dist ? " · " + j.dist : ""}</p>
             </div>
           </div>
           <span className={`st ${cls}`}>{label}</span>
@@ -349,8 +422,13 @@ function JobDetail({ job: j, meId, update, replace, onCompleted }: { job: Job; m
         <small style={{ color: "var(--muted)", fontWeight: 700 }}>Job {j.id.toUpperCase()}</small>
       </div>
       <div className="hello disp" style={{ fontSize: 22 }}>{j.icon} {j.title}</div>
-      <div className="sub">{j.window}{j.dist ? " · " + j.dist : ""}</div>
+      <div className="sub">{jobWhen(j)}{j.dist ? " · " + j.dist : ""}</div>
       <StatusSteps status={j.status} />
+      {isYmd(j.date) && j.status !== "offer" && j.status !== "completed" && (
+        <button className="btn o" style={{ marginBottom: 12, padding: "7px 12px", fontSize: 12 }} onClick={() => addJobToCalendar(j)}>
+          Add to my calendar
+        </button>
+      )}
 
       {j.attn && (
         <div className="card" style={{ background: "#fff7ec", borderColor: "#f1d9a8" }}>

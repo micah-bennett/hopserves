@@ -3,16 +3,18 @@ import { proofSrc } from "@hop/shared/proof";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { JOB_TYPES, REQUEST_SOURCE_LABEL, conciergeSummary } from "@hop/shared/brand";
+import { fmtRange, fmtYmd, isYmd } from "@hop/shared/calendar";
 import { ApiError, j, useJobs } from "@hop/shared/client";
 import { nowT, nowTA } from "@hop/shared/time";
 import type { Job, JobCat, RequestSource, ThreadKind } from "@hop/shared/types";
 import { useDesktopToast } from "@hop/shared/ui/Phone";
 import { statusPill } from "@hop/shared/ui/StatusSteps";
 import { STAGES, STAGE_LABEL, requestStage, stageClass, stepsOn } from "@/lib/lifecycle";
+import { requestWhen, windowText } from "@/lib/schedule";
 import type { ConsoleRep, ConsoleRequest, ConsoleStats, JobsResponse, RequestsResponse } from "@/lib/types";
 
 /** What the composer opens with: blank, or prefilled from a queued staff request. */
-type Prefill = { requestId?: string; cat?: JobCat; title?: string; client?: string; crole?: string; phone?: string; window?: string; notes?: string };
+type Prefill = { requestId?: string; cat?: JobCat; title?: string; client?: string; crole?: string; phone?: string; window?: string; notes?: string; date?: string; start?: string; end?: string };
 
 const typeOf = (cat: string) => JOB_TYPES.find((t) => t[0] === cat);
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
@@ -45,6 +47,9 @@ function when(ms: number) {
   return today ? nowTA(d) : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${nowTA(d)}`;
 }
 
+/** A job's schedule as one line: "Wed, Dec 30 · 7:30 to 8:00 AM", or its window text when unscheduled. */
+const jobWhen = (x: Job) => (isYmd(x.date) ? [fmtYmd(x.date), fmtRange(x.start, x.end) || x.window].filter(Boolean).join(" · ") : x.window);
+
 const mins = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`);
 
 /** Composer prefill from a queued request. The job title is capped at 140, so a long request also goes into the notes. */
@@ -53,6 +58,7 @@ function prefillFrom(r: ConsoleRequest): Prefill {
   // Concierge details go to the rep as notes. Payment never does: the Console takes payment.
   const details = r.details ? conciergeSummary(r.details).map(([k, v]) => `${k}: ${v}`).join("\n") : "";
   const notes = [long ? r.text : "", details].filter(Boolean).join("\n\n");
+  const w = requestWhen(r);
   return {
     requestId: r.id,
     cat: r.cat,
@@ -61,7 +67,8 @@ function prefillFrom(r: ConsoleRequest): Prefill {
     crole: r.role,
     phone: r.memberPhone,
     window: r.window || (r.details ? [r.details.dateNeeded, r.details.timeNeeded].filter(Boolean).join(" ") : undefined),
-    notes: notes || undefined
+    notes: notes || undefined,
+    ...(w ? { date: w.date, start: w.start, end: w.end } : {})
   };
 }
 
@@ -132,11 +139,35 @@ export default function ConsoleApp() {
   const volumeMax = Math.max(1, ...volume.map((v) => v.count));
   const volumeTotal = volume.reduce((n, v) => n + v.count, 0);
 
-  const viewJob = (id: string) => {
+  const viewJob = useCallback((id: string) => {
     setFilter("all");
     setOpen(id);
     requestAnimationFrame(() => document.getElementById(`job-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
-  };
+  }, []);
+
+  // Links from the Calendar: /?job=<id> opens that job's details, /?request=<id> picks that request.
+  const [deep, setDeep] = useState<{ job?: string; request?: string } | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const job = q.get("job") ?? undefined;
+    const request = q.get("request") ?? undefined;
+    if (job || request) {
+      setDeep({ job, request });
+      window.history.replaceState(null, "", "/");
+    }
+  }, []);
+  useEffect(() => {
+    if (!deep) return;
+    if (deep.job && jobById.has(deep.job)) {
+      viewJob(deep.job);
+      setDeep(null);
+    } else if (deep.request && reqs.some((r) => r.id === deep.request)) {
+      setSel(deep.request);
+      setReqFilter("all");
+      requestAnimationFrame(() => document.getElementById(`req-${deep.request}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      setDeep(null);
+    }
+  }, [deep, jobById, reqs, viewJob]);
 
   const setRequestStatus = async (r: ConsoleRequest, status: "new" | "cancelled" | "completed") => {
     if (status === "cancelled" && !window.confirm(`Cancel "${r.text}" for ${r.member}?`)) return;
@@ -162,6 +193,15 @@ export default function ConsoleApp() {
         toast(`Sent to ${name}. Only ${name} can see it now.`);
         loadReqs();
       })
+      .catch((e) => toast(errMsg(e)));
+  };
+
+  const reschedule = (x: Job, s: { date: string; start: string; end: string }) => {
+    const changed = s.date !== (x.date ?? "") || s.start !== (x.start ?? "") || s.end !== (x.end ?? "");
+    if (!changed) return;
+    const label = s.date ? `${fmtYmd(s.date)}${fmtRange(s.start, s.end) ? ` ${fmtRange(s.start, s.end)}` : ""}` : "no date";
+    update(x.id, { ...s, window: windowText(s.start, s.end, x.window), log: [...x.log, [nowT(), `Rescheduled to ${label}`]] })
+      .then(() => toast(s.date ? `Scheduled for ${label}. ${repName(x.rep)} sees it in the Rep App.` : "Date cleared."))
       .catch((e) => toast(errMsg(e)));
   };
 
@@ -241,7 +281,7 @@ export default function ConsoleApp() {
                   <tr key={x.id} id={`job-${x.id}`} className={open === x.id ? "sel" : ""}>
                     <td>{x.sentAt}</td>
                     <td><b>{repName(x.rep)}</b></td>
-                    <td>{x.icon} {x.title}<br /><small style={{ color: "var(--muted)" }}>{x.window}</small></td>
+                    <td>{x.icon} {x.title}<br /><small style={{ color: "var(--muted)" }}>{jobWhen(x)}</small></td>
                     <td>{x.client}</td>
                     <td><span className={`st ${cls}`}>{label}</span></td>
                     <td style={{ whiteSpace: "nowrap" }}>
@@ -250,7 +290,7 @@ export default function ConsoleApp() {
                     <td><small>{last ? `${last[0]} · ${last[1]}` : "No updates yet"}</small></td>
                     <td><button className="btn o" style={{ padding: "6px 10px", fontSize: 12 }} onClick={() => setOpen(open === x.id ? null : x.id)}>{open === x.id ? "Close" : "Details"}</button></td>
                   </tr>,
-                  open === x.id && <JobDetails key={x.id + "-d"} j={x} reps={activeReps} repName={repName} onReassign={(to) => reassign(x, to)} />
+                  open === x.id && <JobDetails key={x.id + "-d"} j={x} reps={activeReps} repName={repName} onReassign={(to) => reassign(x, to)} onReschedule={(s) => reschedule(x, s)} />
                 ];
               })}
               {!list.length && <tr><td colSpan={8} style={{ color: "var(--muted)" }}>Nothing dispatched yet.</td></tr>}
@@ -282,6 +322,7 @@ export default function ConsoleApp() {
                   return (
                     <tr
                       key={r.id}
+                      id={`req-${r.id}`}
                       className={current?.id === r.id ? "sel" : ""}
                       onClick={() => setSel(r.id)}
                       style={{ cursor: "pointer", ...(safety ? { background: "#fbe5e3", boxShadow: "inset 4px 0 0 var(--coral)" } : {}) }}
@@ -479,7 +520,21 @@ function RequestPanel({
   );
 }
 
-function JobDetails({ j, reps, repName, onReassign }: { j: Job; reps: ConsoleRep[]; repName: (id: string) => string; onReassign: (rep: string) => void }) {
+function JobDetails({
+  j,
+  reps,
+  repName,
+  onReassign,
+  onReschedule
+}: {
+  j: Job;
+  reps: ConsoleRep[];
+  repName: (id: string) => string;
+  onReassign: (rep: string) => void;
+  onReschedule: (s: { date: string; start: string; end: string }) => void;
+}) {
+  const [sched, setSched] = useState({ date: j.date ?? "", start: j.start ?? "", end: j.end ?? "" });
+  const schedOk = (!sched.start || !!sched.date) && (!sched.end || !!sched.start);
   // A passed job defaults to someone else (online first); otherwise the current rep.
   const firstOther = reps.find((r) => r.id !== j.rep)?.id ?? "";
   const [to, setTo] = useState(j.status === "declined" ? firstOther : reps.some((r) => r.id === j.rep) ? j.rep : (reps[0]?.id ?? ""));
@@ -504,6 +559,18 @@ function JobDetails({ j, reps, repName, onReassign }: { j: Job; reps: ConsoleRep
             {j.photos.length ? <div className="thumbs">{j.photos.map((p, i) => <img key={i} src={proofSrc(p)} alt="Proof photo" />)}</div> : <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>No photo yet</p>}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {j.sig ? <div style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, marginTop: 8, padding: 6 }}><img src={proofSrc(j.sig)} alt="Signature" style={{ width: "100%", height: 80, objectFit: "contain" }} /><small style={{ fontSize: 11.5, color: "var(--muted)" }}>Signed by {j.signedBy || "recipient"}</small></div> : <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>No signature yet</p>}
+            {canReassign && j.status !== "declined" && (
+              <>
+                <p className="kick" style={{ marginTop: 12 }}>Schedule</p>
+                <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                  <input className="field" type="date" aria-label="Date" value={sched.date} onChange={(e) => setSched({ ...sched, date: e.target.value })} style={{ padding: 8, width: "auto" }} />
+                  <input className="field" type="time" aria-label="Start time" value={sched.start} onChange={(e) => setSched({ ...sched, start: e.target.value })} style={{ padding: 8, width: "auto" }} />
+                  <input className="field" type="time" aria-label="End time" value={sched.end} onChange={(e) => setSched({ ...sched, end: e.target.value })} style={{ padding: 8, width: "auto" }} />
+                  <button className="btn n" style={{ padding: "8px 12px" }} disabled={!schedOk} onClick={() => onReschedule(sched)}>Save</button>
+                </div>
+                {!schedOk && <p style={{ fontSize: 12, color: "#9a6a12", marginTop: 6 }}>A start time needs a date, and an end time needs a start.</p>}
+              </>
+            )}
             {canReassign && (
               <>
                 <p className="kick" style={{ marginTop: 12 }}>{j.status === "declined" ? "Send to another rep" : "Reassign"}</p>
@@ -544,6 +611,9 @@ function Composer({ prefill, reps, onClose, onSent, onError }: { prefill: Prefil
     crole: prefill.crole ?? "",
     phone: prefill.phone ?? "",
     window: prefill.window ?? "",
+    date: prefill.date ?? "",
+    start: prefill.start ?? "",
+    end: prefill.end ?? "",
     notes: prefill.notes ?? "",
     rep: (reps.find((r) => r.availability === "online") ?? reps[0])?.id ?? "",
     door: ""
@@ -570,6 +640,7 @@ function Composer({ prefill, reps, onClose, onSent, onError }: { prefill: Prefil
   const send = async () => {
     if (!v("title").trim() || !v("client").trim()) return onError("Add what needs to happen and the client name.");
     if (!v("rep")) return onError("Pick a rep. Invite one on the Team screen if there are none.");
+    if ((v("start") && !v("date")) || (v("end") && !v("start"))) return onError("A start time needs a date, and an end time needs a start.");
     const T = typeOf(type)!;
     setBusy(true);
     try {
@@ -578,7 +649,8 @@ function Composer({ prefill, reps, onClose, onSent, onError }: { prefill: Prefil
         body: JSON.stringify({
           rep: v("rep"), cat: type, icon: T[1], title: v("title").trim(), client: v("client").trim(), crole: v("crole").trim() || "HOP member",
           phone: digits(v("phone")) ? "+1" + digits(v("phone")) : "", phoneTxt: v("phone"),
-          pickup: v("pickup") || "See notes", drop: v("drop") || "See notes", window: v("window") || "As soon as possible",
+          pickup: v("pickup") || "See notes", drop: v("drop") || "See notes", window: v("window") || windowText(v("start"), v("end"), "As soon as possible"),
+          date: v("date"), start: v("date") ? v("start") : "", end: v("date") && v("start") ? v("end") : "",
           vendor: v("vendor") ? { name: v("vendor"), contact: "Main contact", phone: digits(v("vphone")) ? "+1" + digits(v("vphone")) : "", phoneTxt: v("vphone") } : null,
           items: v("items").split("\n").map((x) => x.trim()).filter(Boolean),
           notes: v("notes") || "No special instructions.",
@@ -610,7 +682,12 @@ function Composer({ prefill, reps, onClose, onSent, onError }: { prefill: Prefil
           {input("client", "Client name")}
           {input("crole", "Client role")}
           {input("phone", "Client phone")}
-          {input("window", "Time window", "7:30 to 8:00 AM")}
+          <label className="dl"><span>Date</span><input className="field" type="date" value={v("date")} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <label className="dl"><span>From</span><input className="field" type="time" value={v("start")} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
+            <label className="dl"><span>To</span><input className="field" type="time" value={v("end")} onChange={(e) => setF({ ...f, end: e.target.value })} /></label>
+          </div>
+          {input("window", "Time window text (optional)", fmtRange(v("start"), v("end")) || "7:30 to 8:00 AM")}
           {input("pickup", "Pick up")}
           {input("drop", "Drop off")}
           {input("vendor", "Vendor (optional)")}

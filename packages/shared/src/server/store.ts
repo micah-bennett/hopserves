@@ -15,19 +15,23 @@ export const newId = (prefix: string) => prefix + randomBytes(4).toString("hex")
 
 // ── Jobs ─────────────────────────────────────────────────────────────────────
 
+type JobRow = { data: Job; created_ms: string | number };
+/** Jobs made before createdAt was stored get it from the row (the calendar's fallback day). */
+const withCreated = (r: JobRow): Job => (r.data.createdAt ? r.data : { ...r.data, createdAt: Number(r.created_ms) });
+
 export async function listJobs(opts: { repId?: string } = {}): Promise<Job[]> {
   const rows = (opts.repId
-    ? await sql()`SELECT data FROM portal_jobs WHERE rep_id = ${opts.repId} AND status <> 'declined' ORDER BY updated_at DESC LIMIT 200`
-    : await sql()`SELECT data FROM portal_jobs ORDER BY created_at DESC LIMIT 300`) as { data: Job }[];
-  return rows.map((r) => r.data);
+    ? await sql()`SELECT data, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_ms FROM portal_jobs WHERE rep_id = ${opts.repId} AND status <> 'declined' ORDER BY updated_at DESC LIMIT 200`
+    : await sql()`SELECT data, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_ms FROM portal_jobs ORDER BY created_at DESC LIMIT 300`) as JobRow[];
+  return rows.map(withCreated);
 }
 
 /** Returns the job, or null if it doesn't exist or (with repId) isn't that rep's. */
 export async function getJob(id: string, opts: { repId?: string } = {}): Promise<Job | null> {
   const rows = (opts.repId
-    ? await sql()`SELECT data FROM portal_jobs WHERE id = ${id} AND rep_id = ${opts.repId}`
-    : await sql()`SELECT data FROM portal_jobs WHERE id = ${id}`) as { data: Job }[];
-  return rows[0]?.data ?? null;
+    ? await sql()`SELECT data, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_ms FROM portal_jobs WHERE id = ${id} AND rep_id = ${opts.repId}`
+    : await sql()`SELECT data, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_ms FROM portal_jobs WHERE id = ${id}`) as JobRow[];
+  return rows[0] ? withCreated(rows[0]) : null;
 }
 
 /**
@@ -95,6 +99,8 @@ export async function updateJob(id: string, patch: Partial<Job>, actorId: string
   if (patch.status && patch.status !== before.status) await logJobEvent(id, actorId, "status", { from: before.status, to: patch.status });
   if (patch.rep && patch.rep !== before.rep) await logJobEvent(id, actorId, "reassigned", { from: before.rep, to: patch.rep });
   if (patch.attn && !before.attn) await logJobEvent(id, actorId, "attention", patch.attn);
+  const moved = (["date", "start", "end"] as const).some((k) => patch[k] !== undefined && (patch[k] || "") !== (before[k] || ""));
+  if (moved) await logJobEvent(id, actorId, "rescheduled", { from: [before.date, before.start, before.end], to: [next.date, next.start, next.end] });
   if (next.requestId && patch.status === "completed") await updateRequest(next.requestId, { status: "completed" });
   // A rep passing on a job sends the request back to the Console queue so it can be dispatched again.
   if (next.requestId && patch.status === "declined") await updateRequest(next.requestId, { status: "new", jobId: undefined });
@@ -163,14 +169,22 @@ export async function listRequests(opts: { memberId?: string; status?: StaffRequ
 /** A staff member's requests with their job's live status and rep first name. */
 export async function listMyRequests(memberId: string): Promise<MyRequest[]> {
   const rows = (await sql()`
-    SELECT r.data, j.status AS job_status, u.first_name AS rep_first
+    SELECT r.data, j.status AS job_status, u.first_name AS rep_first,
+           j.data->>'date' AS job_date, j.data->>'start' AS job_start, j.data->>'end' AS job_end
     FROM portal_requests r
     LEFT JOIN portal_jobs j ON j.id = r.job_id
     LEFT JOIN portal_users u ON u.id = j.rep_id
     WHERE r.member_id = ${memberId}
     ORDER BY r.created_at DESC LIMIT 100
-  `) as { data: StaffRequest; job_status: JobStatus | null; rep_first: string | null }[];
-  return rows.map((r) => ({ ...r.data, jobStatus: r.job_status, repFirst: r.rep_first }));
+  `) as { data: StaffRequest; job_status: JobStatus | null; rep_first: string | null; job_date: string | null; job_start: string | null; job_end: string | null }[];
+  return rows.map((r) => ({
+    ...r.data,
+    jobStatus: r.job_status,
+    repFirst: r.rep_first,
+    jobDate: r.job_date || null,
+    jobStart: r.job_start || null,
+    jobEnd: r.job_end || null
+  }));
 }
 
 export async function getRequest(id: string): Promise<StaffRequest | null> {

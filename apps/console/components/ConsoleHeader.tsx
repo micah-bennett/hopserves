@@ -15,6 +15,7 @@ import { SwitchAppButton } from "@hop/shared/ui/InApp";
 
 const NAV = [
   { href: "/", label: "Console" },
+  { href: "/calendar", label: "Calendar" },
   { href: "/messages", label: "Messages" },
   { href: "/team", label: "Team" }
 ];

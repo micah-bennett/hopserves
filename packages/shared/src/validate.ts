@@ -7,6 +7,14 @@ const safe = (max = 400) => z.string().max(max).transform((s) => s.replace(/[<>`
 const img = z.string().regex(PROOF_REF, "Upload the image first");
 const entry = z.tuple([safe(40), safe(600)]);
 const cat = z.enum(JOB_CATS);
+const ymdDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date").refine((s) => { const d = new Date(`${s}T12:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s); }, "Pick a real date");
+const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time");
+/** A job's schedule. Empty strings (a cleared input) mean "not set". */
+const schedule = {
+  date: z.union([ymdDate, z.literal("")]).optional(),
+  start: z.union([hm, z.literal("")]).optional(),
+  end: z.union([hm, z.literal("")]).optional()
+};
 const status = z.enum(["offer", "accepted", "started", "in_progress", "completed", "declined"]);
 
 export const newJobSchema = z.object({
@@ -21,6 +29,7 @@ export const newJobSchema = z.object({
   pickup: safe(200).default("See notes"),
   drop: safe(200).default("See notes"),
   window: safe(80).default("As soon as possible"),
+  ...schedule,
   dist: safe(20).optional(),
   vendor: z.object({ name: safe(100), contact: safe(80), phone: safe(20), phoneTxt: safe(30) }).nullable().default(null),
   items: z.array(safe(200)).max(30).default([]),
@@ -59,7 +68,10 @@ export const consolePatchJobSchema = z
     status,
     log: repFields.log,
     notesList: repFields.notesList,
-    attn: repFields.attn
+    attn: repFields.attn,
+    // Reschedule: the Console may move a job's day and time.
+    window: safe(80),
+    ...schedule
   })
   .partial()
   .strict();
@@ -77,6 +89,7 @@ export const newRequestSchema = z.object({
   text: safe(400).pipe(z.string().min(1)),
   urgent: z.boolean().optional(),
   window: safe(80).optional(),
+  ...schedule,
   source: z.enum(["ask", "clutch", "rescue", "voice", "chat", "welcome", "life"]).default("ask")
 });
 

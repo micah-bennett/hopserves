@@ -17,14 +17,16 @@ export const GET = withAuth(APP_ROLE, async () => {
 });
 
 /**
- * POST /api/jobs → dispatch a new trip or request to one rep.
+ * POST /api/jobs → dispatch a new trip or request to one rep, optionally scheduled (date, start, end).
  * The rep must be an active rep user. With `requestId`, the request must still be waiting
  * (status new); createJob() then marks it dispatched and links the job.
  */
 export const POST = withAuth(APP_ROLE, async (request, user) => {
   const parsed = newJobSchema.safeParse(await readJson(request));
   if (!parsed.success) return json({ error: zodMessage(parsed.error) }, 400);
-  const { requestId, ...b } = parsed.data;
+  const { requestId, date, start, end, ...b } = parsed.data;
+  if (end && !start) return json({ error: "Add a start time, or clear the end time." }, 400);
+  if ((start || end) && !date) return json({ error: "Pick a date for the start time." }, 400);
 
   if (!(await isActiveRep(b.rep))) return json({ error: "Pick an active rep." }, 400);
   if (requestId) {
@@ -35,6 +37,10 @@ export const POST = withAuth(APP_ROLE, async (request, user) => {
 
   const job: Job = {
     ...b,
+    // The calendar's schedule. Empty inputs mean "not set".
+    ...(date ? { date } : {}),
+    ...(date && start ? { start } : {}),
+    ...(date && start && end ? { end } : {}),
     id: newId("d"),
     requestId: requestId ?? null,
     status: "offer",
@@ -48,7 +54,8 @@ export const POST = withAuth(APP_ROLE, async (request, user) => {
     done: {},
     attn: null,
     share: true,
-    updatedAt: Date.now()
+    updatedAt: Date.now(),
+    createdAt: Date.now()
   };
   await createJob(job, user.id);
   await notify(job.rep, "New job from dispatch", job.title);

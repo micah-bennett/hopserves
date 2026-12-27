@@ -10,6 +10,8 @@ export type Screen = "home" | "plan" | "life" | "me" | "crew" | "you" | "know" |
 export type RechargeTab = "points" | "play" | "wellbeing";
 export type AskSource = "ask" | "clutch" | "rescue" | "voice" | "chat" | "life";
 export type AskInput = { cat: JobCat; text: string; urgent?: boolean; window?: string; source: AskSource };
+/** The day and times of a picked Week window ("YYYY-MM-DD", "HH:MM"). */
+export type PickedWhen = { date: string; start?: string; end?: string };
 type PatchBody = { prefs: Pref[] } | { claim: string } | { consent: { source: string; granted: boolean; scopes?: string[] } };
 /** Response of POST /api/me?action=… : the fresh state plus action-specific fields. */
 export type ActResult = { me: MeState; added?: number } & Record<string, unknown>;
@@ -34,7 +36,7 @@ type Ctx = {
   setPrefs: (prefs: Pref[]) => void;
   /** A Week delivery window picked by the member; attached to their next request. */
   pickedWindow: string | null;
-  setPickedWindow: (w: string | null) => void;
+  setPickedWindow: (w: string | null, when?: PickedWhen) => void;
   /** Consent switch (learn:/priv:/wear:/cal:/work:) with its default when never set. */
   consentOn: (key: string, dflt?: boolean) => boolean;
   setConsent: (key: string, granted: boolean, scopes?: string[]) => Promise<boolean>;
@@ -74,9 +76,11 @@ export function StaffProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<MyReq[] | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
   const [rechargeTab, setRechargeTab] = useState<RechargeTab>("points");
-  const [pickedWindow, setPickedWindow] = useState<string | null>(null);
-  const pickedRef = useRef(pickedWindow);
-  pickedRef.current = pickedWindow;
+  const [picked, setPicked] = useState<{ label: string; when?: PickedWhen } | null>(null);
+  const pickedWindow = picked?.label ?? null;
+  const setPickedWindow = useCallback((label: string | null, when?: PickedWhen) => setPicked(label ? { label, when } : null), []);
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
 
   const onErr = useCallback(
     (e: unknown) => {
@@ -132,10 +136,13 @@ export function StaffProvider({ children }: { children: ReactNode }) {
   const ask = useCallback(
     async (input: AskInput, okMsg = "Sent. HOP is finding the best option.") => {
       // A picked Week window rides along on the next non-urgent request that doesn't set its own.
-      const usePicked = !input.window && !input.urgent && !!pickedRef.current;
-      const window_ = input.window ?? (usePicked ? pickedRef.current! : undefined);
+      // (Ask's "My next open window" passes the picked label itself, which counts as using it.)
+      const usePicked = !input.urgent && !!pickedRef.current && (!input.window || input.window === pickedRef.current.label);
+      const window_ = input.window ?? (usePicked ? pickedRef.current!.label : undefined);
+      // The picked window's day goes along too, so the request lands on the member's calendar.
+      const when = usePicked ? pickedRef.current!.when : undefined;
       try {
-        await j("/api/requests", { method: "POST", body: JSON.stringify({ ...input, ...(window_ ? { window: window_ } : {}) }) });
+        await j("/api/requests", { method: "POST", body: JSON.stringify({ ...input, ...(window_ ? { window: window_ } : {}), ...(when ?? {}) }) });
         if (usePicked) setPickedWindow(null);
         toast(okMsg);
         loadRequests();
@@ -228,7 +235,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
       consentOn,
       setConsent
     }),
-    [profile, me, requests, screen, go, rechargeTab, ask, patch, act, loadProfile, loadRequests, loadMe, setPrefs, pickedWindow, consentOn, setConsent]
+    [profile, me, requests, screen, go, rechargeTab, ask, patch, act, loadProfile, loadRequests, loadMe, setPrefs, pickedWindow, setPickedWindow, consentOn, setConsent]
   );
 
   return (

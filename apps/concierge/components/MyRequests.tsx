@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { conciergeSummary } from "@hop/shared/brand";
+import { downloadIcs, fmtRange, fmtYmd, isYmd, monthOf, parseClock, todayYmd, type CalEvent } from "@hop/shared/calendar";
+import { DayAgenda, MonthCalendar } from "@hop/shared/ui/Calendar";
 import { j } from "@hop/shared/client";
 import { MessageThread } from "@hop/shared/ui/MessageThread";
 import { usePhone } from "@hop/shared/ui/Phone";
@@ -34,6 +36,26 @@ export function statusView(r: MyConciergeRequest): { label: string; cls: string;
   }
 }
 
+/**
+ * The day a request is on: the day HOP booked the job for, else the date asked for on the form.
+ * Null for a request with neither (older ones).
+ */
+export function requestDay(r: MyConciergeRequest): { date: string; start?: string; end?: string } | null {
+  if (isYmd(r.jobDate)) return { date: r.jobDate!, start: r.jobStart ?? undefined, end: r.jobEnd ?? undefined };
+  const d = r.details;
+  if (d && isYmd(d.dateNeeded)) return { date: d.dateNeeded, start: parseClock(d.timeNeeded) || undefined };
+  return null;
+}
+
+/** "Add to calendar": the request's day and time, and what was asked. Nothing else leaves HOP. */
+function addToCalendar(r: MyConciergeRequest) {
+  const w = requestDay(r);
+  if (!w) return;
+  downloadIcs(`hop-request-${r.id}`, [
+    { uid: `request-${r.id}`, title: `HOP: ${r.details?.requestType ?? "Request"}`, ...w, description: `${r.text}\n\nFollow it live in The Concierge by HOP.`, url: window.location.origin }
+  ]);
+}
+
 /** True while a rep is working the request (job chat makes sense). */
 export const isActive = (r: MyConciergeRequest) => !!r.jobId && (r.jobStatus === "accepted" || r.jobStatus === "started" || r.jobStatus === "in_progress");
 
@@ -41,7 +63,7 @@ export const isActive = (r: MyConciergeRequest) => !!r.jobId && (r.jobStatus ===
 export function MyRequests() {
   const { requests, go } = useConcierge();
   const [open, setOpen] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"open" | "all">("open");
+  const [filter, setFilter] = useState<"open" | "all" | "calendar">("open");
 
   if (!requests) return <p className="mock">Loading your requests…</p>;
   const done = (r: MyConciergeRequest) => r.status === "cancelled" || r.status === "completed" || r.jobStatus === "completed";
@@ -55,7 +77,8 @@ export function MyRequests() {
         {(
           [
             ["open", "Open"],
-            ["all", "All"]
+            ["all", "All"],
+            ["calendar", "Calendar"]
           ] as const
         ).map(([k, label]) => (
           <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>
@@ -63,7 +86,9 @@ export function MyRequests() {
           </button>
         ))}
       </div>
-      {!shown.length ? (
+      {filter === "calendar" ? (
+        <RequestCalendar requests={requests} open={open} setOpen={setOpen} />
+      ) : !shown.length ? (
         <div className="card">
           <p className="empty">{requests.length ? "Nothing open right now." : "No requests yet."}</p>
           <button className="btn p w" onClick={() => go("request")}>
@@ -81,6 +106,42 @@ export function MyRequests() {
   );
 }
 
+/** Calendar view of My requests: each request on its day. Tap one to see it below. */
+function RequestCalendar({ requests, open, setOpen }: { requests: MyConciergeRequest[]; open: string | null; setOpen: (id: string | null) => void }) {
+  const [month, setMonth] = useState(() => monthOf(todayYmd()));
+  const [day, setDay] = useState(() => todayYmd());
+  const events: CalEvent[] = [];
+  for (const r of requests) {
+    if (r.status === "cancelled") continue;
+    const w = requestDay(r);
+    if (!w) continue;
+    const v = statusView(r);
+    events.push({ id: r.id, ...w, title: r.details?.requestType ?? r.text, sub: `${v.label} · ${r.text}`, tone: v.label === "Completed" ? "done" : r.jobId ? "job" : "request" });
+  }
+  const picked = requests.find((r) => r.id === open && events.some((e) => e.id === r.id && e.date === day));
+  return (
+    <>
+      <MonthCalendar
+        month={month}
+        onMonth={setMonth}
+        selected={day}
+        onSelect={(d) => {
+          setDay(d);
+          setOpen(null);
+        }}
+        events={events}
+        legend={[["request", "Received"], ["job", "With your rep"], ["done", "Completed"]]}
+      />
+      <DayAgenda day={day} events={events} empty="No requests on this day." onOpen={(e) => setOpen(open === e.id ? null : e.id)} />
+      {picked && (
+        <div className="card">
+          <RequestRow r={picked} open onToggle={() => setOpen(null)} />
+        </div>
+      )}
+    </>
+  );
+}
+
 function RequestRow({ r, open, onToggle }: { r: MyConciergeRequest; open: boolean; onToggle: () => void }) {
   const { refreshRequests, setDraft, go } = useConcierge();
   const { toast, openSheet } = usePhone();
@@ -88,6 +149,8 @@ function RequestRow({ r, open, onToggle }: { r: MyConciergeRequest; open: boolea
   const v = statusView(r);
   const d = r.details;
   const when = d ? [fmtDate(d.dateNeeded), d.timeNeeded].filter(Boolean).join(" · ") : r.window || "";
+  const booked = isYmd(r.jobDate) ? [fmtYmd(r.jobDate!), fmtRange(r.jobStart ?? undefined, r.jobEnd ?? undefined)].filter(Boolean).join(", ") : "";
+  const finished = r.status === "cancelled" || v.label === "Completed";
   const canCancel = r.status === "new" && !r.jobId;
 
   async function cancel() {
@@ -138,6 +201,7 @@ function RequestRow({ r, open, onToggle }: { r: MyConciergeRequest; open: boolea
       {open && (
         <div style={{ marginTop: 10 }}>
           {r.repFirst && r.status !== "cancelled" && <p style={{ fontSize: 13, marginBottom: 6 }}>Your rep: <b>{r.repFirst}</b></p>}
+          {booked && r.status !== "cancelled" && <p style={{ fontSize: 13, marginBottom: 6 }}>Booked for <b>{booked}</b></p>}
           {d ? (
             <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px", fontSize: 12.5, margin: 0 }}>
               {conciergeSummary(d, { payment: true }).map(([label, value]) => (
@@ -155,6 +219,11 @@ function RequestRow({ r, open, onToggle }: { r: MyConciergeRequest; open: boolea
             {isActive(r) && (
               <button className="btn o" style={{ padding: "7px 12px", fontSize: 12 }} onClick={() => openSheet(<JobChatSheet r={r} />)}>
                 Message {r.repFirst || "your rep"}
+              </button>
+            )}
+            {!finished && requestDay(r) && (
+              <button className="btn o" style={{ padding: "7px 12px", fontSize: 12 }} onClick={() => addToCalendar(r)}>
+                Add to my calendar
               </button>
             )}
             <button className="btn o" style={{ padding: "7px 12px", fontSize: 12 }} onClick={again}>

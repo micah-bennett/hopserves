@@ -16,6 +16,7 @@ export async function listMyRequestsDetailed(memberId: string): Promise<MyReq[]>
   const rows = (await sql()`
     SELECT r.data, r.job_id, j.status AS job_status, u.first_name AS rep_first,
            j.data->>'window' AS job_window,
+           j.data->>'date' AS job_date, j.data->>'start' AS job_start, j.data->>'end' AS job_end,
            COALESCE(jsonb_typeof(j.data->'attn') = 'object', false) AS attn,
            COALESCE(j.data->'updates', '[]'::jsonb) AS updates,
            j.data->'door'->>'state' AS door_state,
@@ -34,6 +35,9 @@ export async function listMyRequestsDetailed(memberId: string): Promise<MyReq[]>
     job_status: JobStatus | null;
     rep_first: string | null;
     job_window: string | null;
+    job_date: string | null;
+    job_start: string | null;
+    job_end: string | null;
     attn: boolean;
     updates: LogEntry[];
     door_state: DoorState | null;
@@ -47,6 +51,9 @@ export async function listMyRequestsDetailed(memberId: string): Promise<MyReq[]>
     jobStatus: r.job_status,
     repFirst: r.rep_first,
     jobWindow: r.job_window,
+    jobDate: r.job_date || null,
+    jobStart: r.job_start || null,
+    jobEnd: r.job_end || null,
     attn: !!r.attn,
     updates: Array.isArray(r.updates) ? r.updates.slice(-20).map(([t, x]) => [t, cleanUpdate(String(x))] as LogEntry) : [],
     doorState: r.door_state,

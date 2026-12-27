@@ -11,6 +11,7 @@
     "./validate": "./src/validate.ts",
     "./client": "./src/client.ts",
     "./time": "./src/time.ts",
+    "./calendar": "./src/calendar.ts",
     "./ui/*": "./src/ui/*.tsx",
     "./server/*": "./src/server/*.ts",
     "./server/integrations/*": "./src/server/integrations/*.ts",

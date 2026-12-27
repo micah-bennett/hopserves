@@ -38,6 +38,8 @@ export const POST = withAuth(APP_ROLE, async (request, user) => {
     text: b.text,
     ...(b.urgent ? { urgent: true } : {}),
     ...(b.window ? { window: b.window } : {}),
+    // The day (and times) of a Week window the member picked. Urgent asks are "now", never scheduled.
+    ...(b.date && !b.urgent ? { date: b.date, ...(b.start ? { start: b.start } : {}), ...(b.end ? { end: b.end } : {}) } : {}),
     source: b.source,
     createdAt: Date.now(),
     status: "new"

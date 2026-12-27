@@ -385,3 +385,45 @@ body.desk-app{background:#eef2f7}
    Console and Facility View when opened in the app. html.in-hop-app is set by <InAppMarker />. */
 html.in-hop-app body:not(.phone-app){padding-top:max(env(safe-area-inset-top),var(--safe-area-inset-top,0px));padding-bottom:max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px))}
 html.in-hop-app body.phone-app .auth{padding-top:calc(24px + max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)));padding-bottom:calc(24px + max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)))}
+
+/* Calendar (ui/Calendar.tsx): HOP's own jobs, requests, shifts and reminders. Phone and desktop. */
+.cal{background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px}
+.cal-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.cal-head b{font-family:Montserrat;font-size:16px;color:var(--navy);flex:1;text-align:center}
+.cal-nav{width:34px;height:34px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-size:20px;line-height:1;cursor:pointer}
+.cal-today{order:-1;padding:6px 10px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-size:12px;font-weight:700;color:var(--teal);cursor:pointer}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-wd{font-size:10.5px;font-weight:700;color:var(--muted);text-align:center;padding-bottom:2px}
+.cal-wd i{font-style:normal}
+@media (max-width:480px){.cal-wd i{display:none}}
+body.phone-app .cal-wd i{display:none}
+.cal-day{position:relative;min-height:46px;border-radius:12px;border:1px solid transparent;background:var(--cream);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:6px 2px 4px;cursor:pointer;font:inherit}
+.cal-day b{font-family:Montserrat;font-size:13.5px;color:var(--navy)}
+.cal-day.out{background:transparent}.cal-day.out b{color:#b9c4d4}
+.cal-day.today{border-color:var(--teal)}
+.cal-day.on{background:var(--navy);border-color:var(--navy)}.cal-day.on b{color:#fff}
+.cal-dots{display:flex;gap:3px;margin-top:5px;min-height:6px}
+.cal-dots i,.cal-legend i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.cal-count{display:none}
+.tone-shift{--tone:var(--sky)}.tone-rest{--tone:#7a69b8}.tone-job{--tone:var(--teal)}.tone-request{--tone:var(--gold)}.tone-life{--tone:var(--navy)}.tone-done{--tone:#b9c4d4}.tone-alert{--tone:var(--coral)}
+.cal-dots i,.cal-legend i{background:var(--tone)}
+.cal-day.on .cal-dots i.tone-life{background:#fff}
+.cal-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--muted)}
+.cal-legend span{display:inline-flex;align-items:center;gap:6px}
+.cal-agenda h3{font-size:15px;color:var(--navy);margin:4px 2px 10px}
+.cal-item{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-left:4px solid var(--tone);border-radius:14px;padding:11px 12px;margin-bottom:8px}
+.cal-item.click{cursor:pointer}
+.cal-item.click:hover{background:var(--cream)}
+.cal-time{flex:none;width:92px;font-size:12px;font-weight:700;color:var(--muted);padding-top:1px}
+.cal-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cal-body b{font-size:14px;color:var(--navy);overflow-wrap:anywhere}
+.cal-body small{font-size:12.5px;color:var(--muted)}
+.cal-act{flex:none}
+.cal-act .btn{padding:6px 10px;font-size:12px}
+.cal-empty{color:var(--muted);font-size:13.5px;padding:6px 2px 12px}
+/* Desktop (Console): taller cells with the count shown. */
+.cal.wide .cal-day{min-height:78px;align-items:flex-start;padding:8px 9px}
+.cal.wide .cal-dots{margin-top:auto}
+.cal.wide .cal-count{display:block;position:absolute;top:8px;right:9px;font-size:11px;font-weight:700;color:var(--muted)}
+.cal.wide .cal-day.on .cal-count{color:#cfe0f5}
+@media (max-width:480px){.cal-time{width:72px;font-size:11.5px}.cal{padding:12px 10px}}

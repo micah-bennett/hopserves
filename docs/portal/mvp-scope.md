@@ -33,6 +33,8 @@ each screen reads the database, or says "Coming soon" with a "Tell me when" butt
 | Messages (`portal_messages`): staff ↔ Console, rep ↔ HQ, job chat rep ↔ member; who may read is enforced in SQL | Real, 4 s polling |
 | Door access: rep asks, the member approves in HOP Client, then the rep unlocks (`setDoorState`); a rep can't approve themselves | Real flow; the lock itself (Seam) is a `TODO(IT)` stub |
 | A job a rep passes on sends its request back to the Console queue | Real |
+| Calendars of HOP's own data (`@hop/shared/calendar`, `ui/Calendar`): month grid + day agenda, and "Add to calendar" as a downloaded `.ics` file (US Eastern times) | Real (2026-12). Nothing is read from Google, Outlook or Apple calendars: that waits on the privacy/HIPAA review |
+| Job schedule: `Job.date` / `start` / `end` (JSONB, no migration). Jobs dispatched before 2026-12 have no date and show under "Not scheduled yet" / "No day set yet" | Real |
 
 ### HOP Client (`apps/staff`, formerly the Staff App)
 
@@ -47,6 +49,7 @@ organization"; the final label/tagline is `[CONFIRM]` with leadership.
 | Daily check-in (mood, stress, break, one word) and weekly pulse (`portal_checkins`) | Real; feeds the Facility View in aggregate |
 | "Share anonymized totals with my hospital" (default on) | Real; off = excluded from every hospital number |
 | Shift pattern (You → shifts), Today's shift bar and Week | Real (user-entered) |
+| Week → Month calendar: my shifts, my requests (on the day the Console booked, else the Week window I picked) and Life Admin reminders with a due date; "+ Calendar" on requests and reminders | Real. A picked Week window now sends its day and times with the request (`StaffRequest.date/start/end`) |
 | Life reminders | Real (`portal_life_items`) |
 | Points: earn claims, streak from check-ins, 14-day wellbeing charts, Five Minute Reset, redeem (`portal_redemptions` → Console request), challenges, facility leaderboard (opt-out) | Real. Some earns (lunch, water, steps, sleep...) stay honour system, `TODO(IT)` |
 | Learn & Play: daily quiz, word scramble, match game, Did you know? (content in `lib/learn.ts`) | Real, answers checked on the server, points once per day |
@@ -62,6 +65,7 @@ organization"; the final label/tagline is `[CONFIRM]` with leadership.
 | Self sign-up (name, email, phone, password, optional address and how heard), sign in, reset password | Real (`customer` role, no facility) |
 | New request: the expanded concierge form (same fields as `/request`), saved address prefill | Real `portal_requests` (source/channel `concierge`) |
 | My requests: live status (10 s polling), details, cancel while still New, request again | Real |
+| My requests → Calendar: each request on the day HOP booked it (else the date asked for), "Booked for", "Add to my calendar" | Real |
 | Messages: own thread with HOP Concierge, chat with the rep on an active request | Real |
 | Profile: name, phone, address, how heard | Real (`portal_customer_profiles`) |
 | "Needs attention" flag and unread badge | Not built |
@@ -79,6 +83,8 @@ organization"; the final label/tagline is `[CONFIRM]` with leadership.
 | Request queue with source labels (incl. Reward redemption, Unit support, Safety alert pinned, Concierge Portal, Instant request), cancel/reopen, "Rep passed — dispatch again" | Real |
 | Concierge/instant request details panel (address, flight, contact, payment preference); rep job notes get the details without payment | Real |
 | Dispatch to one rep (online reps first), live dispatch table, details, reassign | Real; push `notify()` is a `TODO(IT)` stub |
+| Scheduling: Date / From / To on the dispatch form (prefilled from the request's day), reschedule in job details (logged, rep notified) | Real |
+| Calendar page (`/calendar`): scheduled jobs and waiting requests by day, filter by rep, links back to the job or request, "Not scheduled yet" list | Real |
 | KPIs: new requests, active jobs, needs attention, completed with proof, avg response (request → accepted), service rating, today's volume by service | Real |
 | Messages tab: every staff, rep and job thread, unread counts, urgent pinned | Real |
 | Team: invite rep/console/facility_admin, disable, enable, resend; rep availability and rating | Real |
@@ -89,6 +95,7 @@ organization"; the final label/tagline is `[CONFIRM]` with leadership.
 | My jobs only, Accept/Pass, forward-only status steps, proof photo and signature | Real (stored privately in the database since v2.3) |
 | Online/offline (Console sees it), real rating, done today | Real |
 | Inbox: HOP HQ thread and job chats | Real |
+| Schedule tab: my jobs on their booked day, "No day set yet" list, "Add to my calendar" (title and time only, no client details) | Real |
 | Door: ask the member, wait for approval, unlock/lock logged | Real flow; Seam lock stub |
 | Safety help → urgent HQ message + Console safety alert | Real; HOP line button needs `HOP_SUPPORT_PHONE` |
 | Call/Text | `tel:`/`sms:` with the member's number; masked numbers (Twilio) `TODO(IT)` |

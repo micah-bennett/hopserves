@@ -55,7 +55,8 @@ Subpath exports:
 | `@hop/shared/validate` | zod schemas for every API body | `lib/validate.ts` |
 | `@hop/shared/client` | `j()` fetch helper + `ApiError`, `authApi`, `jobsApi`, `useJobs` polling hook (4 s, optimistic `update`, `onData` for side data) | `lib/client.ts` |
 | `@hop/shared/time` | `nowT`, `nowTA` | `lib/time.ts` |
-| `@hop/shared/ui/*` | `Phone` (screen shell: tabs, sheet, toast, `usePhone`, `ICONS`, `useDesktopToast`; no decorative frame), `AppHeader` (+ `SignOutButton`), `StatusSteps` (+ `statusPill`), `SignaturePad`, `LoginScreen`, `SetPasswordScreen` | `components/ui/*` |
+| `@hop/shared/calendar` | Calendar dates ("YYYY-MM-DD", "HH:MM", HOP local time, never shifted by time zone), month grid, `CalEvent`, `.ics` builder (`icsFile`, `downloadIcs`; TZID America/New_York with its VTIMEZONE) | new (2026-12) |
+| `@hop/shared/ui/*` | `Phone` (screen shell: tabs, sheet, toast, `usePhone`, `ICONS`, `useDesktopToast`; no decorative frame), `AppHeader` (+ `SignOutButton`), `StatusSteps` (+ `statusPill`), `SignaturePad`, `LoginScreen`, `SetPasswordScreen`, `Calendar` (`MonthCalendar`, `DayAgenda`; styles under `.cal`) | `components/ui/*` |
 | `@hop/shared/styles/portal.css` | the Portal design tokens + classes | `app/globals.css` |
 | `@hop/shared/server/db` | `sql()` (cached `neon(DATABASE_URL)`), `json()`, `readJson()` (size-capped), `zodMessage()` | new |
 | `@hop/shared/server/auth` | sessions, passwords, `requireUser`, `withAuth`, `getSessionUser`, `getSessionUserFromCookies`, password tokens, `createAuthRoutes` | old `api/_lib/hopAuth.ts` (in git history) |
@@ -161,7 +162,11 @@ portal_support_actions id uuid, facility_id, unit_id, actions jsonb, sent_by, st
 ```
 
 Jobs and requests keep their full detail in JSONB `data`, exactly the starter's `Job` /
-`StaffRequest` shape, so the ported UI works unchanged. The indexed columns (`rep_id`,
+`StaffRequest` shape, so the ported UI works unchanged. Scheduling (2026-12) lives there too:
+`Job.date` / `start` / `end` (set by the Console only; strict rep patch schema refuses them; a
+change logs a `rescheduled` job event), and a HOP Client request's picked Week window as
+`StaffRequest.date` / `start` / `end`. `listJobs` / `getJob` fill `Job.createdAt` from the row for
+older jobs. The indexed columns (`rep_id`,
 `member_id`, `status`) are kept in sync on every write. `Job.rep` holds the rep's **user id**
 (uuid), not a name like `"andre"`. Normalizing proofs and events out of `data` is a later step
 (IT handoff §1).
@@ -175,6 +180,9 @@ Console    ── POST /api/jobs {rep: <uuid>, requestId} ▶ portal_jobs (statu
 Rep App    ── GET  /api/jobs (server filters rep_id = me) every 4 s
 Rep App    ── PATCH /api/jobs/:id (status, updates, photos, sig, attn) ▶ portal_jobs + job_events
 Console    ── GET  /api/jobs every 4 s ◀── sees Accepted → Started → In progress → Completed, proof, signature
+Console    ── PATCH /api/jobs/:id {date, start, end, window} ▶ reschedule (rep notified)
+Calendars  ── no new API: Console /calendar, Rep Schedule, HOP Client Month and Concierge Calendar all
+              read the lists above. jobDate/jobStart/jobEnd ride on each member's own request list
 HOP Client ── GET  /api/requests (mine) ◀── request status derived from its job's status
 HOP Client ── POST /api/me?action=checkin|pulse ▶ portal_checkins (one per ET day / week)
 Facility   ── GET  /api/facility (aggregates portal_checkins + portal_requests for my facility; < 5 people hidden)

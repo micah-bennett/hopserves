@@ -1,6 +1,7 @@
 "use client";
 import { proofSrc } from "@hop/shared/proof";
 import { useState } from "react";
+import { fmtRange, fmtYmd, isYmd } from "@hop/shared/calendar";
 import { j } from "@hop/shared/client";
 import { nowT } from "@hop/shared/time";
 import { usePhone } from "@hop/shared/ui/Phone";
@@ -16,6 +17,7 @@ export function ReqRow({ r, open, onToggle }: { r: MyReq; open: boolean; onToggl
   const v = reqView(r);
   const steps: [string, string][] = [[nowT(new Date(r.createdAt)), r.urgent ? "Clutch request received" : "Request received"]];
   if (r.window) steps.push(["", `When: ${r.window}`]);
+  if (isYmd(r.jobDate)) steps.push(["", `Booked for ${[fmtYmd(r.jobDate!), fmtRange(r.jobStart ?? undefined, r.jobEnd ?? undefined)].filter(Boolean).join(", ")}`]);
   if (r.jobStatus && !r.updates.length) steps.push(["", `${r.repFirst || "A rep"} assigned`]);
   for (const [t, x] of r.updates) steps.push([t, x]);
   const done = r.jobStatus === "completed";

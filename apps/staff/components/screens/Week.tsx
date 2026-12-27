@@ -1,17 +1,46 @@
 "use client";
 import { useState } from "react";
+import { ymd } from "@hop/shared/calendar";
 import { usePhone } from "@hop/shared/ui/Phone";
 import { DAY_SHORT, dayBlocks, dayIdx } from "@/lib/shift";
 import { ComingSoon } from "../bits";
 import { useStaff } from "../store";
+import { Month } from "./Month";
+
+/** 15.5 → "15:30". */
+const hm = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
 
 const D = ["M", "T", "W", "T", "F", "S", "S"];
 
 /**
  * My Week: the member's own shift pattern (saved in You) with open delivery windows around it.
- * Picking a window attaches it to the member's next request. No pattern → a prompt to add one.
+ * Picking a window attaches it (with its day) to the member's next request. No pattern → a prompt
+ * to add one. "Month" switches to the calendar of shifts, requests and reminders (Month.tsx).
  */
 export function Week() {
+  const [view, setView] = useState<"week" | "month">("week");
+  return (
+    <>
+      <div className="hello disp">{view === "week" ? "My Week" : "My Month"}</div>
+      <div className="sub">{view === "week" ? "HOP plans deliveries around the shifts you tell it about." : "Your shifts, HOP requests and reminders in one calendar."}</div>
+      <div className="subtabs" role="tablist">
+        {(
+          [
+            ["week", "Week"],
+            ["month", "Month"]
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "week" ? <WeekView /> : <Month />}
+    </>
+  );
+}
+
+function WeekView() {
   const { me, go, pickedWindow, setPickedWindow } = useStaff();
   const { toast } = usePhone();
   const now = new Date();
@@ -27,8 +56,6 @@ export function Week() {
 
   return (
     <>
-      <div className="hello disp">My Week</div>
-      <div className="sub">HOP plans deliveries around the shifts you tell it about.</div>
       {me && !shift && (
         <div className="card" style={{ background: "var(--soft-sky)", borderColor: "#cfe3f7" }}>
           <div className="row">
@@ -77,7 +104,7 @@ export function Week() {
               style={{ ...style, height: 30 }}
               role="button"
               onClick={() => {
-                setPickedWindow(l);
+                setPickedWindow(l, { date: ymd(dates[day]), start: hm(b.from), end: hm(b.to) });
                 toast(`Delivery set for ${b.text}. Your next request will use it.`);
               }}
             >
